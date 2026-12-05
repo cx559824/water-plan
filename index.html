@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our Water Plan</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root { --bg:#17191c; --panel:#212429; --line:#33373d; --text:#e9e6df; --muted:#a3a7ad; --amber:#ffd873; --blue:#6fa8ff; --green:#5fd08a; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  #app { position:fixed; inset:0; }
+  header { position:fixed; top:0; left:0; right:0; padding:14px 16px; pointer-events:none; z-index:5; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:2px 0 0; color:var(--muted); font-size:13px; }
+  #views { position:fixed; top:70px; left:16px; display:flex; flex-wrap:wrap; gap:6px; z-index:5; max-width:calc(100% - 32px); }
+  #views button, .item { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:8px; cursor:pointer; }
+  #views button { padding:6px 12px; font-size:13px; }
+  #views button.on { border-color:var(--amber); color:var(--amber); }
+  #panel { position:fixed; right:16px; top:70px; bottom:16px; width:330px; overflow:auto; background:rgba(23,25,28,.92); border:1px solid var(--line); border-radius:12px; padding:12px; z-index:5; }
+  #panel h2 { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:14px 4px 6px; }
+  #panel h2:first-child { margin-top:2px; }
+  .item { display:block; width:100%; text-align:left; padding:8px 10px; margin-bottom:6px; }
+  .item b { color:var(--amber); margin-right:6px; }
+  .item .d { display:none; color:var(--muted); font-size:13.5px; margin-top:4px; }
+  .item.on { border-color:var(--amber); }
+  .item.on .d { display:block; color:var(--text); }
+  .key { display:flex; gap:12px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); padding:4px; }
+  .key span::before { content:""; display:inline-block; width:18px; height:4px; border-radius:2px; margin-right:6px; vertical-align:middle; background:var(--c); }
+  .tag { font:700 12px/1 system-ui,sans-serif; color:var(--amber); background:#1d1f23; border:1px solid #555; border-radius:6px; padding:4px 6px; cursor:pointer; white-space:nowrap; }
+  .tag.on { background:var(--amber); color:#1d1f23; }
+  #hint { position:fixed; left:16px; bottom:14px; color:var(--muted); font-size:12px; z-index:5; pointer-events:none; }
+  #loading { position:fixed; inset:0; display:grid; place-items:center; color:var(--muted); z-index:4; }
+  @media (max-width: 760px) {
+    #panel { left:16px; right:16px; top:auto; bottom:12px; width:auto; max-height:42vh; }
+    #hint { display:none; }
+    header h1 { font-size:18px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<header><h1>Our Water Plan</h1><p>Deep well + rainwater, filtered, stored and made safe to drink. A picture of the plan, not to scale.</p></header>
+<div id="views"></div>
+<aside id="panel"></aside>
+<div id="hint">Drag to turn · scroll or pinch to zoom · right-drag to move · tap a label to learn more</div>
+<div id="loading">Loading the 3D model…</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+const GROUPS = [
+  { title: 'From the deep well', items: [
+    { tag:'W', name:'Deep well and pump', nodes:['Submersible_Pump','Well_Cap'], d:'Our existing deep well. A pump down in the well pushes the raw water up and out.' },
+    { tag:'1', name:'Spin-down filter', nodes:['SpinDown_Filter'], d:'Catches sand and grit first, so the sand filter does not clog quickly. It gets rinsed out now and then.' },
+    { tag:'2', name:'Flow valve', nodes:['Well_FlowLimit_Valve'], d:'Slows the well water to the pace the sand filter can handle, so nothing overflows or goes to waste.' },
+  ]},
+  { title: 'From the roof (rain)', items: [
+    { tag:'R1', name:'Gutter', nodes:['R1_Gutter_150mm'], d:'Collects rain off the roof. A mesh on top keeps leaves out.' },
+    { tag:'R2', name:'Leaf screen and downpipe', nodes:['R2_Leaf_Screen_RainHead'], d:'A second screen catches leaves before the water drops down the pipe.' },
+    { tag:'R3', name:'First flush', nodes:['R4_FirstFlush_Chamber'], d:'The first, dirtiest rain off the roof fills this capped pipe. Once it is full, the cleaner rain flows on to the sand filter. A small drip at the bottom empties it after each rain so it is ready for the next one.' },
+  ]},
+  { title: 'Filtering and storage', items: [
+    { tag:'S', name:'Sand filter (shared)', nodes:['R6_Sand_Drum'], d:'Both the well water and the rainwater trickle down through fine sand, coarse sand and gravel, which hold back the dirt. The well water is sprayed in on top, which also helps settle out iron. When it slows down, the top layer of sand is scraped off and topped up.' },
+    { tag:'O', name:'Sand filter overflow', nodes:['R7_Drum_Overflow'], d:'In a heavy downpour, any extra water spills safely away to the drain.' },
+    { tag:'T', name:'Storage tank', nodes:['Tank_Bestank'], d:'One large tank holds the filtered water. Rain fills it first; a float switch turns the well pump off when the tank is full, so the well only tops up what the rain does not cover.' },
+  ]},
+  { title: 'To the house', items: [
+    { tag:'P', name:'Pump house', nodes:['Pump_Motor','Bladder_Tank'], d:'Our existing pump and pressure tank, now under a small roof. They draw clean water from the tank and push it to every tap. A cartridge filter here protects all the taps and the water heater.' },
+    { tag:'K', name:'Drinking water at the kitchen sink', nodes:['K3_UV_Chamber'], d:'Under the kitchen sink, the water passes a fine filter, a carbon filter for taste and smell, then a UV lamp that kills germs. It feeds its own drinking-water tap. During a power cut the lamp is off, so boil water from that tap until power is back.' },
+  ]},
+];
+const ITEMS = GROUPS.flatMap(g => g.items);
+
+const VIEWS = [
+  { name:'Whole plan', nodes:null },
+  { name:'Rain path', nodes:['R1_Gutter','R4_FirstFlush','R6_Sand_Drum','Tank_Bestank'] },
+  { name:'Well path', nodes:['Well_Apron','SpinDown','R6_Sand_Drum','Tank_Bestank'] },
+  { name:'Pump house', nodes:['PumpHouse_Roof','Bladder_Tank','Tank_Bestank'] },
+  { name:'Kitchen', nodes:['Kitchen_Counter','K1_','K3_'] },
+];
+
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+app.appendChild(renderer.domElement);
+const labels = new CSS2DRenderer();
+labels.setSize(innerWidth, innerHeight);
+Object.assign(labels.domElement.style, { position:'absolute', top:'0', pointerEvents:'none' });
+app.appendChild(labels.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x17191c);
+const camera = new THREE.PerspectiveCamera(40, innerWidth/innerHeight, 0.01, 2000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334433, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(5, 10, 7); scene.add(sun);
+
+let model, size = 10;
+const box = new THREE.Box3();
+function find(prefixes) {
+  const hits = [];
+  model.traverse(o => { if (o.isMesh || o.children.length === 0) { let n = o; while (n && !n.name) n = n.parent;
+    const name = (o.name || (o.parent && o.parent.name) || ''); if (prefixes.some(p => name.startsWith(p))) hits.push(o); } });
+  return hits;
+}
+function boundsOf(objs) { const b = new THREE.Box3(); objs.forEach(o => b.expandByObject(o)); return b; }
+
+let anim = null;
+function flyTo(b, k = 1.0) {
+  const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length() || size;
+  const dir = new THREE.Vector3(0.55, 0.5, 1).normalize();
+  const to = c.clone().add(dir.multiplyScalar(s * 1.25 * k + size * 0.04));
+  anim = { p0: camera.position.clone(), t0: controls.target.clone(), p1: to, t1: c, t: 0 };
+}
+
+const viewsEl = document.getElementById('views');
+VIEWS.forEach((v, i) => { const b = document.createElement('button'); b.textContent = v.name; b.onclick = () => showView(i); viewsEl.appendChild(b); });
+function showView(i) {
+  [...viewsEl.children].forEach((b, j) => b.classList.toggle('on', i === j));
+  const v = VIEWS[i]; flyTo(v.nodes ? boundsOf(find(v.nodes)) : box, v.nodes ? 0.9 : 1.05);
+}
+
+const panel = document.getElementById('panel');
+const key = document.createElement('div'); key.className = 'key';
+key.innerHTML = '<span style="--c:#444">raw well water</span><span style="--c:#e8731a">rain, drains, overflow</span><span style="--c:#2a9a4f">clean water to the house</span>';
+panel.appendChild(key);
+GROUPS.forEach(g => {
+  const h = document.createElement('h2'); h.textContent = g.title; panel.appendChild(h);
+  g.items.forEach(it => {
+    const b = document.createElement('button'); b.className = 'item';
+    b.innerHTML = `<b>${it.tag}</b>${it.name}<div class="d">${it.d}</div>`;
+    b.onclick = () => select(it); it.btn = b; panel.appendChild(b);
+  });
+});
+function select(it) {
+  ITEMS.forEach(x => { x.btn.classList.toggle('on', x === it); x.tagEl && x.tagEl.classList.toggle('on', x === it); });
+  const objs = find(it.nodes); if (objs.length) flyTo(boundsOf(objs), 2.2);
+  it.btn.scrollIntoView({ block:'nearest', behavior:'smooth' });
+}
+
+const FADE = { House_Walls:0.18, Kitchen_Cabinet:0.15, Tank_Bestank:0.5, R6_Sand_Drum:0.18, R4_FirstFlush_Chamber:0.45, R6_Drum_Lid:0.3, SpinDown_Filter:0.6 };
+new GLTFLoader().load('model.glb', gltf => {
+  model = gltf.scene; scene.add(model);
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    let n = o, name = ''; while (n && !name) { name = n.name || ''; n = n.parent; }
+    o.material = o.material.clone(); o.material.side = THREE.DoubleSide;
+    const f = Object.keys(FADE).find(k => name.startsWith(k));
+    if (f) { o.material.transparent = true; o.material.opacity = FADE[f]; o.material.depthWrite = false; }
+  });
+  box.setFromObject(model); size = box.getSize(new THREE.Vector3()).length();
+  camera.near = size / 2000; camera.far = size * 20; camera.updateProjectionMatrix();
+  const c = box.getCenter(new THREE.Vector3());
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(size * 0.75, 64), new THREE.MeshStandardMaterial({ color:0x2f4a30, transparent:true, opacity:0.85, depthWrite:false }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(c.x, -size * 0.0008, c.z); scene.add(ground);
+  ITEMS.forEach(it => {
+    const objs = find(it.nodes); if (!objs.length) return;
+    const b = boundsOf(objs), p = b.getCenter(new THREE.Vector3()); p.y = b.max.y + size * 0.012;
+    const el = document.createElement('div'); el.className = 'tag'; el.textContent = it.tag; el.title = it.name;
+    el.style.pointerEvents = 'auto'; el.onclick = () => select(it); it.tagEl = el;
+    const lab = new CSS2DObject(el); lab.position.copy(p); scene.add(lab);
+  });
+  camera.position.copy(c.clone().add(new THREE.Vector3(0.55, 0.5, 1).normalize().multiplyScalar(size * 0.95)));
+  controls.target.copy(c); showView(0);
+  document.getElementById('loading').remove();
+}, undefined, e => { document.getElementById('loading').textContent = 'Could not load the model.'; console.error(e); });
+
+addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); labels.setSize(innerWidth, innerHeight); });
+renderer.setAnimationLoop(() => {
+  if (anim) { anim.t = Math.min(1, anim.t + 0.04); const e = 1 - Math.pow(1 - anim.t, 3);
+    camera.position.lerpVectors(anim.p0, anim.p1, e); controls.target.lerpVectors(anim.t0, anim.t1, e); if (anim.t >= 1) anim = null; }
+  controls.update(); renderer.render(scene, camera); labels.render(scene, camera);
+});
+</script>
+</body>
+</html>
