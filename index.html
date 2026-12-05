@@ -31,7 +31,24 @@
   .tag.on { background:var(--amber); color:#1d1f23; }
   #hint { position:fixed; left:16px; bottom:14px; color:var(--muted); font-size:12px; z-index:5; pointer-events:none; }
   #loading { position:fixed; inset:0; display:grid; place-items:center; color:var(--muted); z-index:4; }
+  .tourbox { background:var(--panel); border:1px solid var(--amber); border-radius:10px; padding:10px 12px; margin:4px 0 8px; }
+  .tourbox p { margin:0 0 8px; font-size:13.5px; color:var(--muted); }
+  .tourbox button { font:inherit; font-size:13px; color:#1d1f23; background:var(--amber); border:0; border-radius:7px; padding:6px 12px; cursor:pointer; }
+  ol.steps { margin:0; padding:0; list-style:none; counter-reset:s; }
+  ol.steps li { counter-increment:s; display:flex; gap:8px; padding:6px 8px; border-radius:8px; cursor:pointer; font-size:13.5px; color:var(--muted); }
+  ol.steps li::before { content:counter(s); flex:none; width:20px; height:20px; border-radius:50%; background:#2c3036; color:var(--text); font:700 11px/20px system-ui,sans-serif; text-align:center; }
+  ol.steps li:hover { background:#262a30; }
+  ol.steps li.on { background:#2b2a22; color:var(--text); }
+  ol.steps li.on::before { background:var(--amber); color:#1d1f23; }
+  #caption { position:fixed; left:16px; right:370px; bottom:44px; margin:0 auto; max-width:640px; background:rgba(29,31,35,.95); border:1px solid var(--amber); border-radius:12px; padding:12px 14px; z-index:6; display:none; }
+  #caption .h { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+  #caption .n { color:#1d1f23; background:var(--amber); border-radius:6px; font:700 12px/1 system-ui,sans-serif; padding:4px 7px; }
+  #caption .t { font-weight:700; }
+  #caption .x { margin-left:auto; display:flex; gap:6px; }
+  #caption .x button { font:inherit; font-size:13px; color:var(--text); background:#2c3036; border:1px solid var(--line); border-radius:7px; padding:4px 10px; cursor:pointer; }
+  #caption .body { color:var(--text); font-size:14.5px; }
   @media (max-width: 760px) {
+    #caption { left:12px; right:12px; top:112px; bottom:auto; }
     #panel { left:16px; right:16px; top:auto; bottom:12px; width:auto; max-height:42vh; }
     #hint { display:none; }
     header h1 { font-size:18px; }
@@ -49,6 +66,7 @@
 <header><h1>Our Water Plan</h1><p>Deep well + rainwater, filtered, stored and made safe to drink. A picture of the plan, not to scale.</p></header>
 <div id="views"></div>
 <aside id="panel"></aside>
+<div id="caption"><div class="h"><span class="n"></span><span class="t"></span><span class="x"><button id="prev">Back</button><button id="next">Next</button><button id="close">Close</button></span></div><div class="body"></div></div>
 <div id="hint">Drag to turn · scroll or pinch to zoom · right-drag to move · tap a label to learn more</div>
 <div id="loading">Loading the 3D model…</div>
 <script type="module">
@@ -79,6 +97,43 @@ const GROUPS = [
   ]},
 ];
 const ITEMS = GROUPS.flatMap(g => g.items);
+
+const STEPS = [
+  { t:'Rain on the roof', nodes:['R1_Gutter','House_Roof'], d:'When it rains, water runs off the roof into the gutter. A mesh over the gutter keeps leaves out.' },
+  { t:'Leaf screen and downpipe', nodes:['R2_'], d:'At the corner the water passes a second leaf screen, then drops down the downpipe.' },
+  { t:'First flush catches the dirty first rain', nodes:['R3_FirstFlush','R4_'], d:'The first rain washes dust, leaves and bird droppings off the roof. That dirty first water drops straight down into this capped pipe and stays there. Once the pipe is full, the cleaner rain that follows flows sideways through the T towards the sand filter.' },
+  { t:'The first flush empties itself', nodes:['R5_','R4_FirstFlush_Chamber'], d:'A small drip at the bottom slowly empties the pipe after the rain stops, so it is ready to catch the dirty first water of the next rain. A screw-off cap lets us flush out the silt.' },
+  { t:'Water from the deep well', nodes:['Submersible_Pump','Well_Cap','Well_Apron'], d:'The deep well is our second source. The pump down in the well pushes the raw, sometimes dirty water up to the surface.' },
+  { t:'Spin-down filter', nodes:['SpinDown'], d:'The first stop for well water. The spin-down filter catches sand and grit before they reach the sand filter.' },
+  { t:'Flow valve, then up to the sand filter', nodes:['Well_FlowLimit_Valve','Well_To_SandDrum'], d:'A valve slows the well water to the pace the sand filter can handle. The pipe then carries it up and over to the top of the sand filter.' },
+  { t:'Both sources meet in the sand filter', nodes:['R6_'], d:'Rain and well water land on a plate on top, then trickle down through fine sand, coarse sand and gravel. The sand holds back the dirt. Spraying the well water in also lets air in, which helps iron settle out so the sand can catch it.' },
+  { t:'Overflow in heavy rain', nodes:['R7_'], d:'In a heavy downpour more water can arrive than the sand can pass. The extra spills out of this pipe to the drain instead of over the top.' },
+  { t:'Into the storage tank', nodes:['R8_','R9_','Tank_Bestank'], d:'Filtered water runs downhill into the storage tank. Its inlet pipe reaches down near the bottom, so incoming water does not stir up anything that has settled.' },
+  { t:'Rain first, the well only tops up', nodes:['Tank_FloatSwitch','Tank_Overflow','Tank_Bestank'], d:'A float switch in the tank turns the well pump off when the tank is full. After a rain we use the free rainwater first, and the well only tops up what the rain does not cover. If the tank ever overfills, its own overflow sends the extra to the drain.' },
+  { t:'Pump house', nodes:['Pump_','Bladder_Tank','PumpHouse_','Suction_'], d:'Our existing pump and pressure tank sit beside the tank under a small roof. The tank feeds the pump by gravity, which is easy on the pump. The pump keeps pressure in the house pipes, and a cartridge filter here catches any fine sand that slipped through.' },
+  { t:'Every tap in the house', nodes:['House_Supply','House_MainValve','To_Other_Taps'], d:'From the pump house, clean water goes into the house for showers, washing, laundry, toilets and cooking. This water is clean, but not yet treated for drinking.' },
+  { t:'Drinking water at the kitchen sink', nodes:['K1_','K2_','K3_','K4_','Kitchen_Feed'], d:'At the kitchen sink a small line goes through a fine filter, then a carbon filter for taste and smell, then a UV lamp that kills germs, and out of its own drinking-water tap. In a power cut the lamp is off, so boil water from that tap until power returns.' },
+  { t:'Looking after it', nodes:null, d:'Rinse the leaf screens and the spin-down filter regularly. Open the first-flush cap now and then to clear silt. Scrape the top of the sand when the filter slows. Change the cartridges when the water pressure drops, and the UV lamp once a year. Have the drinking water tested by a lab before relying on it, then once a year.' },
+];
+let stepIx = -1, lit = [];
+function light(objs) {
+  lit.forEach(o => o.material.emissive && o.material.emissive.setHex(0x000000));
+  lit = objs; lit.forEach(o => o.material.emissive && o.material.emissive.setHex(0x5a3c00));
+}
+function showStep(i) {
+  stepIx = (i + STEPS.length) % STEPS.length; const s = STEPS[stepIx];
+  const cap = document.getElementById('caption'); cap.style.display = 'block';
+  cap.querySelector('.n').textContent = `${stepIx + 1} / ${STEPS.length}`;
+  cap.querySelector('.t').textContent = s.t; cap.querySelector('.body').textContent = s.d;
+  document.querySelectorAll('ol.steps li').forEach((li, j) => li.classList.toggle('on', j === stepIx));
+  if (!model) return;
+  const objs = s.nodes ? find(s.nodes) : [];
+  light(objs); flyTo(objs.length ? boundsOf(objs) : box, objs.length ? 1.8 : 1.05);
+}
+function closeTour() { document.getElementById('caption').style.display = 'none'; stepIx = -1; light([]); document.querySelectorAll('ol.steps li').forEach(li => li.classList.remove('on')); }
+document.getElementById('next').onclick = () => showStep(stepIx + 1);
+document.getElementById('prev').onclick = () => showStep(stepIx - 1);
+document.getElementById('close').onclick = closeTour;
 
 const VIEWS = [
   { name:'Whole plan', nodes:null },
@@ -133,6 +188,14 @@ function showView(i) {
 }
 
 const panel = document.getElementById('panel');
+{ const h = document.createElement('h2'); h.textContent = 'How the water flows'; panel.appendChild(h);
+  const tb = document.createElement('div'); tb.className = 'tourbox';
+  tb.innerHTML = '<p>Follow the water from the roof and the well, through the filters and the tank, to every tap and the drinking tap.</p><button>Start the tour</button>';
+  tb.querySelector('button').onclick = () => showStep(0); panel.appendChild(tb);
+  const ol = document.createElement('ol'); ol.className = 'steps';
+  STEPS.forEach((s, i) => { const li = document.createElement('li'); li.textContent = s.t; li.onclick = () => showStep(i); ol.appendChild(li); });
+  panel.appendChild(ol);
+  const h2 = document.createElement('h2'); h2.textContent = 'Parts of the system'; panel.appendChild(h2); }
 const key = document.createElement('div'); key.className = 'key';
 key.innerHTML = '<span style="--c:#444">raw well water</span><span style="--c:#e8731a">rain, drains, overflow</span><span style="--c:#2a9a4f">clean water to the house</span>';
 panel.appendChild(key);
