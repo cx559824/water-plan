@@ -45,7 +45,8 @@
   .tag { font:700 12px/1 system-ui,sans-serif; color:var(--amber); background:#1d1f23; border:1px solid #555; border-radius:6px; padding:4px 6px; cursor:pointer; white-space:nowrap; }
   .tag.on { background:var(--amber); color:#1d1f23; }
   #hint { position:fixed; left:16px; bottom:14px; color:var(--text); background:rgba(23,25,28,.8); border-radius:7px; padding:3px 8px; font-size:12px; z-index:5; pointer-events:none; }
-  #loading { position:fixed; inset:0; display:grid; place-items:center; color:var(--muted); z-index:4; }
+  #loading { position:fixed; inset:0; display:grid; place-items:center; z-index:4; }
+  #loading span { color:var(--text); background:rgba(23,25,28,.88); border-radius:10px; padding:10px 16px; }
   .tourbox { background:var(--panel); border:1px solid var(--amber); border-radius:10px; padding:10px 12px; margin:4px 0 8px; }
   .tourbox p { margin:0 0 8px; font-size:13.5px; color:var(--muted); }
   .tourbox button { font:inherit; font-size:13px; color:#1d1f23; background:var(--amber); border:0; border-radius:7px; padding:6px 12px; cursor:pointer; }
@@ -89,7 +90,7 @@
 <aside id="panel"></aside>
 <div id="caption"><div class="h"><span class="n"></span><span class="t"></span><span class="x"><button id="play">Play</button><button id="prev">Back</button><button id="next">Next</button><button id="close">Close</button></span></div><div class="body"></div></div>
 <div id="hint">Drag to turn · scroll or pinch to zoom · right-drag to move · tap a label to learn more</div>
-<div id="loading">Loading the 3D model…</div>
+<div id="loading"><span>Loading the 3D plan…</span></div>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -363,7 +364,7 @@ new GLTFLoader().load('model.glb', gltf => {
   camera.position.copy(c.clone().add(new THREE.Vector3(0.55, 0.5, 1).normalize().multiplyScalar(size * 0.95)));
   controls.target.copy(c); showView(0);
   document.getElementById('loading').remove();
-}, undefined, e => { document.getElementById('loading').textContent = 'Could not load the model.'; console.error(e); });
+}, ev => { const el = document.getElementById('loading'); if (el && ev.total) el.firstChild.textContent = `Loading the 3D plan… ${Math.round(ev.loaded / ev.total * 100)}%`; }, e => { document.getElementById('loading').textContent = 'Could not load the model.'; console.error(e); });
 
 // Keep the little letter tags from sitting on top of each other: nudge overlapping ones upward.
 let frameN = 0;
