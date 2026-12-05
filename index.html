@@ -31,6 +31,8 @@
   .key i { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--c); margin:0 4px 0 8px; vertical-align:middle; }
   #views button.flow { margin-left:10px; }
   #views button.flow.on { border-color:#2fc4ff; color:#2fc4ff; }
+  #views button.rainbtn { margin-left:0; }
+  #views button.rainbtn.on { border-color:#c3cad2; color:#e6ebf0; background:#3a414a; }
   .key span::before { content:""; display:inline-block; width:18px; height:4px; border-radius:2px; margin-right:6px; vertical-align:middle; background:var(--c); }
   .tag { font:700 12px/1 system-ui,sans-serif; color:var(--amber); background:#1d1f23; border:1px solid #555; border-radius:6px; padding:4px 6px; cursor:pointer; white-space:nowrap; }
   .tag.on { background:var(--amber); color:#1d1f23; }
@@ -165,11 +167,11 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 { const c = document.createElement('canvas'); c.width = 2; c.height = 256; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5fa8e6'); gr.addColorStop(0.55, '#a9d4f2'); gr.addColorStop(1, '#fde7c4');
-  g.fillStyle = gr; g.fillRect(0, 0, 2, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
+  g.fillStyle = gr; g.fillRect(0, 0, 2, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; window._skyDay = t; }
 const camera = new THREE.PerspectiveCamera(40, innerWidth/innerHeight, 0.01, 2000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-scene.add(new THREE.HemisphereLight(0xd6ecff, 0x7d8a5a, 1.5));
+const hemi = new THREE.HemisphereLight(0xd6ecff, 0x7d8a5a, 1.5); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d2, 3.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
 sun.position.set(5, 10, 7); scene.add(sun, sun.target);
 
@@ -203,17 +205,24 @@ const FLOWS = [{"k":"raw","s":0.6,"p":[[0.0,-2.05,0.0],[0.0,0.38,0.0],[0.0,0.418
 const FLOW_R = [0.022, 0.05, 0.05, 0.05, 0.04, 0.045, 0.02, 0.016, 0.015];
 const FLOW_C = { raw:0xd9a75a, rain:0x9ad8ff, filter:0x4aa8ff, clean:0x2fc4ff, drink:0xffffff };
 const flowGroup = new THREE.Group(); scene.add(flowGroup);
-const flows = FLOWS.map((f, i) => {
+const overflowGroup = new THREE.Group(); overflowGroup.visible = false; flowGroup.add(overflowGroup);
+function makeFlow(f, r, group) {
   const path = new THREE.CurvePath();
   for (let j = 1; j < f.p.length; j++) path.add(new THREE.LineCurve3(new THREE.Vector3(...f.p[j-1]), new THREE.Vector3(...f.p[j])));
   const len = path.getLength(), n = Math.max(2, Math.round(len / 0.2));
-  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(FLOW_R[i], 10, 8), new THREE.MeshBasicMaterial({ color: FLOW_C[f.k] }), n);
-  flowGroup.add(mesh); return { path, len, n, mesh, s: f.s, t: 0 };
-});
+  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: FLOW_C[f.k] }), n);
+  group.add(mesh); return { path, len, n, mesh, s: f.s, k: f.k, t: 0 };
+}
+// Overflow pipes only run in a heavy downpour, so they show only with "Heavy rain" on.
+const OVERFLOWS = [{"k":"rain","s":0.7,"p":[[7.29,2.5,2.4],[7.378,2.5,2.4],[7.4,2.498,2.4],[7.418,2.492,2.4],[7.432,2.482,2.4],[7.442,2.468,2.4],[7.448,2.45,2.4],[7.45,2.428,2.4],[7.45,0.16,2.4],[7.45,0.129,2.403],[7.45,0.104,2.411],[7.45,0.085,2.425],[7.45,0.071,2.444],[7.45,0.063,2.469],[7.45,0.06,2.5],[7.45,0.06,3.3]]},{"k":"rain","s":0.7,"p":[[4.5,1.15,2.4],[4.362,1.15,2.4],[4.328,1.147,2.4],[4.3,1.138,2.4],[4.278,1.122,2.4],[4.262,1.1,2.4],[4.253,1.072,2.4],[4.25,1.038,2.4],[4.25,0.212,2.4],[4.25,0.166,2.404],[4.25,0.128,2.417],[4.25,0.098,2.438],[4.25,0.077,2.468],[4.25,0.064,2.506],[4.25,0.06,2.552],[4.25,0.06,3.3]]}];
+const flows = FLOWS.map((f, i) => makeFlow(f, FLOW_R[i], flowGroup)).concat(OVERFLOWS.map(f => makeFlow(f, 0.032, overflowGroup)));
+let heavy = false;
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), clock = new THREE.Clock();
 function stepFlows(dt) {
   flows.forEach(f => {
-    f.t = (f.t + dt * f.s / f.len) % 1;
+    if (!f.mesh.parent.visible) return;
+    const boost = heavy && (f.k === 'rain' || f.k === 'filter') ? 2 : 1;
+    f.t = (f.t + dt * f.s * boost / f.len) % 1;
     for (let k = 0; k < f.n; k++) { f.path.getPointAt((f.t + k / f.n) % 1, _v); f.mesh.setMatrixAt(k, _m.makeTranslation(_v.x, _v.y, _v.z)); }
     f.mesh.instanceMatrix.needsUpdate = true;
   });
@@ -223,6 +232,53 @@ stepFlows(0);
   const set = on => { flowGroup.visible = on; b.classList.toggle('on', on); };
   set(!matchMedia('(prefers-reduced-motion: reduce)').matches);
   b.onclick = () => set(!flowGroup.visible); viewsEl.appendChild(b); }
+
+// Standing water: the storage tank about two-thirds full, a thin pool on the sand, the first-flush pipe full of dirty first rain.
+renderer.localClippingEnabled = true;
+function waterMat(color, opacity, clipY) {
+  return new THREE.MeshStandardMaterial({ color, transparent:true, opacity, depthWrite:false, roughness:0.15, metalness:0.1,
+    clippingPlanes: clipY == null ? [] : [new THREE.Plane(new THREE.Vector3(0, -1, 0), clipY)] });
+}
+{ const lvl = 0.98, r = 0.6, cy = 0.72;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1.6, 48), waterMat(0x2f8fe0, 0.5, lvl));
+  body.rotation.z = Math.PI / 2; body.position.set(5.32, cy, 2.4); scene.add(body);
+  const w = 2 * Math.sqrt(r * r - (lvl - cy) ** 2);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(1.6, w), waterMat(0x5fb4f0, 0.55));
+  top.rotation.x = -Math.PI / 2; top.position.set(5.32, lvl, 2.4); scene.add(top);
+  const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.035, 40), waterMat(0x4aa8ff, 0.6));
+  pool.position.set(7.0, 2.45, 2.4); scene.add(pool);
+  const flush = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 2.27, 24), waterMat(0x9a7a4a, 0.75));
+  flush.position.set(7.72, 0.2 + 2.27 / 2 + 0.01, 2.4); scene.add(flush); }
+
+// "Heavy rain": falling rain, a grey sky, faster flow, and the overflow pipes running.
+const rainDrops = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color:0xd8e6f2, transparent:true, opacity:0.55 }));
+rainDrops.visible = false; scene.add(rainDrops);
+let rainBox = null, skyDay = null, skyRain = null;
+function skyTex(stops) { const c = document.createElement('canvas'); c.width = 2; c.height = 256; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 256); stops.forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function buildRain(b) {
+  const N = 2600, p = new Float32Array(N * 6), s = b.getSize(new THREE.Vector3());
+  rainBox = { x0: b.min.x - 1, xs: s.x + 2, z0: b.min.z - 1, zs: s.z + 2, top: b.max.y + 3 };
+  for (let i = 0; i < N; i++) { const x = rainBox.x0 + Math.random() * rainBox.xs, z = rainBox.z0 + Math.random() * rainBox.zs, y = Math.random() * rainBox.top;
+    p.set([x, y, z, x + 0.03, y + 0.28, z], i * 6); }
+  rainDrops.geometry.setAttribute('position', new THREE.BufferAttribute(p, 3));
+}
+function stepRain(dt) {
+  const a = rainDrops.geometry.attributes.position, p = a.array, d = 11 * dt;
+  for (let i = 0; i < p.length; i += 6) { p[i+1] -= d; p[i+4] -= d; p[i] -= d * 0.1; p[i+3] -= d * 0.1;
+    if (p[i+1] < 0) { const x = rainBox.x0 + Math.random() * rainBox.xs, z = rainBox.z0 + Math.random() * rainBox.zs;
+      p.set([x, rainBox.top, z, x + 0.03, rainBox.top + 0.28, z], i); } }
+  a.needsUpdate = true;
+}
+function setHeavy(on) {
+  heavy = on; rainDrops.visible = on; overflowGroup.visible = on;
+  scene.background = on ? skyRain : skyDay; sun.intensity = on ? 1.4 : 3.2; hemi.intensity = on ? 1.7 : 1.5;
+  if (scene.fog) scene.fog.color.set(on ? 0xaab3bd : 0xfde7c4);
+  heavyBtn.classList.toggle('on', on);
+}
+const heavyBtn = document.createElement('button'); heavyBtn.textContent = 'Heavy rain'; heavyBtn.className = 'flow rainbtn';
+heavyBtn.onclick = () => setHeavy(!heavy); viewsEl.appendChild(heavyBtn);
 
 const panel = document.getElementById('panel');
 { const h = document.createElement('h2'); h.textContent = 'How the water flows'; panel.appendChild(h);
@@ -262,6 +318,8 @@ new GLTFLoader().load('model.glb', gltf => {
     else { o.castShadow = true; o.receiveShadow = true; }
   });
   box.setFromObject(model); size = box.getSize(new THREE.Vector3()).length();
+  buildRain(box); skyDay = window._skyDay; skyRain = skyTex([[0, '#6f7a86'], [1, '#c3cad2']]);
+  find(['House_Roof']).forEach(o => o.material.color.set(0xb5553f));
   camera.near = size / 2000; camera.far = size * 20; camera.updateProjectionMatrix();
   const c = box.getCenter(new THREE.Vector3());
   const ground = new THREE.Mesh(new THREE.CircleGeometry(size * 0.75, 64), new THREE.MeshStandardMaterial({ color:0x6f9a52, roughness:1 }));
@@ -286,7 +344,7 @@ addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camer
 renderer.setAnimationLoop(() => {
   if (anim) { anim.t = Math.min(1, anim.t + 0.04); const e = 1 - Math.pow(1 - anim.t, 3);
     camera.position.lerpVectors(anim.p0, anim.p1, e); controls.target.lerpVectors(anim.t0, anim.t1, e); if (anim.t >= 1) anim = null; }
-  const dt = Math.min(clock.getDelta(), 0.1); if (flowGroup.visible) stepFlows(dt);
+  const dt = Math.min(clock.getDelta(), 0.1); if (flowGroup.visible) stepFlows(dt); if (rainDrops.visible && rainBox) stepRain(dt);
   controls.update(); renderer.render(scene, camera); labels.render(scene, camera);
 });
 </script>
