@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Our Water Plan</title>
 <meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Our deep well and rainwater plan in 3D: how the water is caught, filtered, stored and made safe to drink.">
+<meta property="og:title" content="Our Water Plan">
+<meta property="og:description" content="Deep well + rainwater, filtered, stored and made safe to drink. Tap Start the tour.">
+<meta property="og:image" content="https://cx559824.github.io/water-plan/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="https://cx559824.github.io/water-plan/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root { --bg:#17191c; --panel:#212429; --line:#33373d; --text:#e9e6df; --muted:#a3a7ad; --amber:#ffd873; --blue:#6fa8ff; --green:#5fd08a; }
   * { box-sizing:border-box; }
@@ -49,16 +57,22 @@
   ol.steps li.on::before { background:var(--amber); color:#1d1f23; }
   #caption { position:fixed; left:16px; right:370px; bottom:44px; margin:0 auto; max-width:640px; background:rgba(29,31,35,.95); border:1px solid var(--amber); border-radius:12px; padding:12px 14px; z-index:6; display:none; }
   #caption .h { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
-  #caption .n { color:#1d1f23; background:var(--amber); border-radius:6px; font:700 12px/1 system-ui,sans-serif; padding:4px 7px; }
+  #caption .n { white-space:nowrap; color:#1d1f23; background:var(--amber); border-radius:6px; font:700 12px/1 system-ui,sans-serif; padding:4px 7px; }
   #caption .t { font-weight:700; }
   #caption .x { margin-left:auto; display:flex; gap:6px; }
   #caption .x button { font:inherit; font-size:13px; color:var(--text); background:#2c3036; border:1px solid var(--line); border-radius:7px; padding:4px 10px; cursor:pointer; }
   #caption .body { color:var(--text); font-size:14.5px; }
   @media (max-width: 760px) {
-    #caption { left:12px; right:12px; top:112px; bottom:auto; }
-    #panel { left:16px; right:16px; top:auto; bottom:12px; width:auto; max-height:42vh; }
+    header { padding:6px 10px; }
+    header p { display:none; }
+    header h1 { font-size:17px; }
+    #views { top:50px; left:8px; right:8px; max-width:none; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-bottom:2px; }
+    #views button { flex:none; }
+    #panel { left:8px; right:8px; top:auto; bottom:8px; width:auto; max-height:36vh; }
+    body.touring #panel { display:none; }
+    #caption { left:8px; right:8px; bottom:8px; top:auto; max-height:46vh; overflow:auto; }
+    #caption .body { font-size:14px; }
     #hint { display:none; }
-    header h1 { font-size:18px; }
   }
 </style>
 <script type="importmap">
@@ -129,15 +143,15 @@ function light(objs) {
 }
 function showStep(i) {
   stepIx = (i + STEPS.length) % STEPS.length; const s = STEPS[stepIx];
-  const cap = document.getElementById('caption'); cap.style.display = 'block';
+  const cap = document.getElementById('caption'); cap.style.display = 'block'; document.body.classList.add('touring');
   cap.querySelector('.n').textContent = `${stepIx + 1} / ${STEPS.length}`;
   cap.querySelector('.t').textContent = s.t; cap.querySelector('.body').textContent = s.d;
   document.querySelectorAll('ol.steps li').forEach((li, j) => li.classList.toggle('on', j === stepIx));
   if (!model) return;
   const objs = s.nodes ? find(s.nodes) : [];
-  light(objs); flyTo(objs.length ? boundsOf(objs) : box, objs.length ? 1.8 : 1.05);
+  light(objs); flyTo(objs.length ? boundsOf(objs) : sysBox, objs.length ? 1.8 : 0.85);
 }
-function closeTour() { document.getElementById('caption').style.display = 'none'; stepIx = -1; light([]); document.querySelectorAll('ol.steps li').forEach(li => li.classList.remove('on')); }
+function closeTour() { document.body.classList.remove('touring'); document.getElementById('caption').style.display = 'none'; stepIx = -1; light([]); document.querySelectorAll('ol.steps li').forEach(li => li.classList.remove('on')); }
 document.getElementById('next').onclick = () => showStep(stepIx + 1);
 document.getElementById('prev').onclick = () => showStep(stepIx - 1);
 document.getElementById('close').onclick = closeTour;
@@ -176,7 +190,7 @@ const sun = new THREE.DirectionalLight(0xfff0d2, 3.2); sun.castShadow = true; su
 sun.position.set(5, 10, 7); scene.add(sun, sun.target);
 
 let model, size = 10;
-const box = new THREE.Box3();
+const box = new THREE.Box3(), sysBox = new THREE.Box3();
 function find(prefixes) {
   const hits = [];
   model.traverse(o => { if (o.isMesh || o.children.length === 0) { let n = o; while (n && !n.name) n = n.parent;
@@ -197,7 +211,7 @@ const viewsEl = document.getElementById('views');
 VIEWS.forEach((v, i) => { const b = document.createElement('button'); b.textContent = v.name; b.onclick = () => showView(i); viewsEl.appendChild(b); });
 function showView(i) {
   [...viewsEl.children].forEach((b, j) => { if (!b.classList.contains('flow')) b.classList.toggle('on', i === j); });
-  const v = VIEWS[i]; flyTo(v.nodes ? boundsOf(find(v.nodes)) : box, v.nodes ? 0.9 : 1.05);
+  const v = VIEWS[i]; flyTo(v.nodes ? boundsOf(find(v.nodes)) : sysBox, v.nodes ? 0.9 : 0.85);
 }
 
 // Moving dots that show water travelling along the pipes, in the direction it flows.
@@ -318,12 +332,14 @@ new GLTFLoader().load('model.glb', gltf => {
     else { o.castShadow = true; o.receiveShadow = true; }
   });
   box.setFromObject(model); size = box.getSize(new THREE.Vector3()).length();
+  model.traverse(o => { if (!o.isMesh) return; let n = o, nm = ''; while (n && !nm) { nm = n.name || ''; n = n.parent; }
+    if (!/^(House_|Ground|LabelPlate)/.test(nm)) sysBox.expandByObject(o); });
   buildRain(box); skyDay = window._skyDay; skyRain = skyTex([[0, '#6f7a86'], [1, '#c3cad2']]);
   find(['House_Roof']).forEach(o => o.material.color.set(0xb5553f));
   camera.near = size / 2000; camera.far = size * 20; camera.updateProjectionMatrix();
   const c = box.getCenter(new THREE.Vector3());
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(size * 0.75, 64), new THREE.MeshStandardMaterial({ color:0x6f9a52, roughness:1 }));
-  ground.receiveShadow = true; scene.fog = new THREE.Fog(0xfde7c4, size * 0.9, size * 2.6);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(size * 6, 96), new THREE.MeshStandardMaterial({ color:0x6f9a52, roughness:1 }));
+  ground.receiveShadow = true; scene.fog = new THREE.Fog(0xfde7c4, size * 1.2, size * 3.2);
   // Low morning sun from one side, long soft shadows.
   sun.target.position.copy(c); sun.position.copy(c).add(new THREE.Vector3(-0.75, 0.42, 0.5).normalize().multiplyScalar(size));
   Object.assign(sun.shadow.camera, { left:-size*0.6, right:size*0.6, top:size*0.6, bottom:-size*0.6, near:0.1, far:size*2.5 }); sun.shadow.camera.updateProjectionMatrix();
