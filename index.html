@@ -21,6 +21,7 @@
   header { position:fixed; top:8px; left:8px; padding:8px 12px; background:rgba(23,25,28,.88); border-radius:10px; max-width:calc(100% - 16px); pointer-events:none; z-index:5; }
   header h1 { margin:0; font-size:20px; }
   header p { margin:2px 0 0; color:var(--muted); font-size:13px; }
+  header a.hl { pointer-events:auto; color:var(--amber); white-space:nowrap; }
   #views { position:fixed; top:82px; left:16px; display:flex; flex-wrap:wrap; gap:6px; z-index:5; max-width:calc(100% - 32px); }
   #views button, .item { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:8px; cursor:pointer; }
   #views button { padding:6px 12px; font-size:13px; }
@@ -99,7 +100,7 @@
 </head>
 <body>
 <div id="app"></div>
-<header><h1>Our Water Plan</h1><p>Deep well + rainwater, filtered, stored and made safe to drink. A picture of the plan, not to scale.</p></header>
+<header><h1>Our Water Plan</h1><p>Deep well + rainwater, filtered, stored and made safe to drink. A picture of the plan, not to scale. <a class="hl" href="wiring.html">How the pump control is wired →</a></p></header>
 <div id="views"></div>
 <aside id="panel"></aside>
 <div id="caption"><div class="h"><span class="n"></span><span class="t"></span><span class="x"><button id="play">Play</button><button id="prev">Back</button><button id="next">Next</button><button id="close">Close</button></span></div><div class="body"></div></div>
@@ -367,7 +368,7 @@ const panel = document.getElementById('panel');
   panel.appendChild(ol);
   const hs = document.createElement('h2'); hs.textContent = 'Try the pump control'; panel.appendChild(hs);
   const sim = document.createElement('div'); sim.className = 'sim'; panel.appendChild(sim);
-  sim.innerHTML = `<p>Tap a situation, or set each condition yourself, and watch the well pump decide. Green light on the box = pump running, red = held off.</p>
+  sim.innerHTML = `<p>Tap a situation, or set each condition yourself, and watch the well pump decide. Green light on the box = pump running, red = held off. <a href="wiring.html" style="color:var(--amber)">See how it is wired</a>.</p>
     <div class="scen"></div>
     <div class="ctl"></div>
     <div class="out"></div>`;

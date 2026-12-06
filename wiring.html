@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pump Control Wiring</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="How the well pump control is wired, explained for a software developer: gates, latches, watchdogs, and the build and test steps.">
+<meta property="og:title" content="How the well pump control works">
+<meta property="og:description" content="The hardware side of our water plan, explained like code.">
+<meta property="og:image" content="https://cx559824.github.io/water-plan/og.jpg">
+<style>
+  :root { --bg:#17191c; --panel:#212429; --panel2:#262a30; --line:#33373d; --text:#e9e6df; --muted:#a3a7ad; --amber:#ffd873; --green:#5fd08a; --red:#ff7a6b; --blue:#6fb8ff; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  a { color:var(--amber); }
+  .wrap { max-width:960px; margin:0 auto; padding:24px 16px 80px; }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .back { font-size:14px; text-decoration:none; border:1px solid var(--line); background:var(--panel); padding:6px 12px; border-radius:8px; color:var(--text); }
+  h1 { font-size:30px; line-height:1.2; margin:18px 0 6px; }
+  .lede { color:var(--muted); font-size:17px; margin:0 0 20px; max-width:70ch; }
+  h2 { font-size:22px; margin:44px 0 10px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:17px; margin:22px 0 6px; }
+  p, li { max-width:75ch; }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  code { background:var(--panel2); padding:1px 5px; border-radius:5px; font-size:.92em; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow-x:auto; font-size:14px; line-height:1.55; }
+  .k { color:#c39bff; } .c { color:#7f8790; } .s { color:#8fd18f; }
+  .toc { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 0; padding:0; list-style:none; }
+  .toc a { display:block; font-size:13.5px; text-decoration:none; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:4px 11px; }
+  .warn { border:1px solid #6b4a2a; background:#2a2118; border-radius:12px; padding:12px 16px; margin:18px 0; }
+  .warn b { color:#ffb36b; }
+  table { border-collapse:collapse; width:100%; font-size:14.5px; margin:10px 0; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  .tbl { overflow-x:auto; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:12px; margin-top:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .card h4 { margin:0 0 4px; font-size:15.5px; }
+  .card .dev { color:var(--amber); font-size:13px; margin-bottom:6px; }
+  .card p { margin:0; font-size:14.5px; color:#d6d3cc; }
+  ol.steps { counter-reset:s; list-style:none; padding:0; margin:0; }
+  ol.steps > li { counter-increment:s; position:relative; padding:12px 14px 12px 54px; margin:10px 0; background:var(--panel); border:1px solid var(--line); border-radius:12px; max-width:none; }
+  ol.steps > li::before { content:counter(s); position:absolute; left:14px; top:12px; width:28px; height:28px; border-radius:50%; background:var(--amber); color:#1d1f23; font:700 14px/28px system-ui,sans-serif; text-align:center; }
+  ol.steps > li b.t { display:block; font-size:16px; margin-bottom:2px; }
+  ol.steps ul { margin:6px 0 0; padding-left:18px; }
+  ol.steps li li { margin:2px 0; font-size:14.5px; }
+  /* simulator */
+  .sim { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin-top:12px; }
+  .ctrls { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:8px 16px; margin-bottom:10px; }
+  .ctrl { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .ctrl > span { font-size:13.5px; color:var(--muted); min-width:110px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { font:inherit; font-size:13px; color:var(--text); background:var(--panel2); border:0; border-right:1px solid var(--line); padding:5px 9px; cursor:pointer; }
+  .seg button:last-child { border-right:0; }
+  .seg button.on { background:#3b3424; color:var(--amber); }
+  svg.ladder { width:100%; height:auto; display:block; background:#1b1d21; border-radius:10px; }
+  svg text { font:13px system-ui,sans-serif; fill:#c9c6bf; }
+  svg .lbl { font-size:12.5px; fill:#a3a7ad; }
+  .wire { stroke:#4a4f57; stroke-width:3; fill:none; stroke-linecap:round; }
+  .wire.live { stroke:var(--amber); stroke-width:4; }
+  .cbar { stroke:#c9c6bf; stroke-width:3; }
+  .blade { stroke:#c9c6bf; stroke-width:3; stroke-linecap:round; transition:all .2s; }
+  .blade.live { stroke:var(--amber); }
+  .hit { fill:transparent; cursor:pointer; }
+  .hit:hover { fill:rgba(255,216,115,.08); }
+  .coil { fill:#2a2d33; stroke:#c9c6bf; stroke-width:3; }
+  .coil.on { fill:#4d4120; stroke:var(--amber); }
+  .lamp { fill:#2a2d33; stroke:#777; stroke-width:2; }
+  .lamp.g { fill:#2fd060; stroke:#8fffb0; } .lamp.r { fill:#e04a3a; stroke:#ffb0a8; }
+  .out { margin-top:10px; padding:10px 12px; border-radius:10px; background:var(--panel2); font-size:15px; }
+  .out b.on { color:var(--green); } .out b.off { color:var(--red); }
+  .expr { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:14px; margin-top:6px; color:var(--muted); overflow-x:auto; white-space:nowrap; }
+  .expr .t { color:var(--green); } .expr .f { color:var(--red); }
+  .hintline { font-size:13px; color:var(--muted); margin:6px 0 0; }
+  .scroll { overflow-x:auto; } .mob { display:none; }
+  @media (max-width:640px) { svg.ladder { min-width:700px; } .mob { display:block; } h1 { font-size:25px; } .ctrl > span { min-width:96px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="back" href="./">← Back to the 3D plan</a>
+  </div>
+  <h1>How the well pump control works</h1>
+  <p class="lede">The hardware side of our water plan, explained like code. A handful of switches, wired in the right order, make the same decision a small function would: run the well pump only when the tank needs water, it is not raining, and nothing is wrong.</p>
+  <ul class="toc">
+    <li><a href="#idea">The idea</a></li>
+    <li><a href="#gates">Gates you already know</a></li>
+    <li><a href="#two">Brain and muscle</a></li>
+    <li><a href="#sim">Try the wiring</a></li>
+    <li><a href="#parts">Each part</a></li>
+    <li><a href="#build">Build steps</a></li>
+    <li><a href="#test">Test it</a></li>
+    <li><a href="#fix">If it misbehaves</a></li>
+  </ul>
+
+  <div class="warn"><b>Safety first.</b> The pump runs on house power, which can kill. Use this page to understand the design and to talk to the electrician as an equal; let a licensed electrician do the power wiring and check the rest. In many Philippine homes <b>both</b> wires coming from the board are live, so the breaker and the contactor must switch both of them.</div>
+
+  <h2 id="idea">The idea in one line</h2>
+  <p>Every sensor out in the yard is just a switch: closed or open. Wire switches one after another and the current only gets through if <em>all</em> are closed. Wire them side by side and it gets through if <em>any</em> is closed. That is the whole trick.</p>
+<pre><span class="c">// what the control box computes, continuously, with no code at all</span>
+<span class="k">const</span> autoWantsWater = TANK_FLOAT_LOW <span class="k">&amp;&amp;</span> (RAIN_SENSOR_DRY <span class="k">||</span> RESERVE_FLOAT_VERY_LOW);
+<span class="k">const</span> safe           = DRUM_NOT_BRIMMING <span class="k">&amp;&amp;</span> WELL_OK;
+<span class="k">const</span> pumpRuns       = ((SWITCH <span class="k">===</span> <span class="s">'AUTO'</span> <span class="k">&amp;&amp;</span> autoWantsWater) <span class="k">||</span> SWITCH <span class="k">===</span> <span class="s">'MANUAL'</span>) <span class="k">&amp;&amp;</span> safe;</pre>
+  <p>Notice that <code>safe</code> applies even in Manual. A person can override the decision, but not the protections. That is a deliberate design choice, like keeping input validation on an admin endpoint.</p>
+
+  <h2 id="gates">Gates you already know</h2>
+  <div class="tbl"><table>
+    <tr><th>Hardware</th><th>Software idea</th><th>Here</th></tr>
+    <tr><td>Switches in series</td><td><code>AND</code></td><td>Tank low AND weather OK AND drum OK AND well OK</td></tr>
+    <tr><td>Switches in parallel</td><td><code>OR</code></td><td>Rain sensor dry OR reserve float very low</td></tr>
+    <tr><td>Normally-closed (NC) contact</td><td><code>NOT</code> / inverted input</td><td>Drum float opens when brimming, so "closed" means "not brimming"</td></tr>
+    <tr><td>Relay / contactor</td><td>A GPIO pin driving a MOSFET: small signal switches a big load</td><td>A small control current pulls in the contactor, which switches the pump's heavy current</td></tr>
+    <tr><td>Float with a tethered weight</td><td>Schmitt trigger: hysteresis, so it does not flicker</td><td>Turns the pump on when the tank is low and off only when it is full</td></tr>
+    <tr><td>Seal-in contact</td><td>SR latch / flip-flop</td><td>The alternative way to get that hysteresis with two simple floats (see below)</td></tr>
+    <tr><td>Dry-run relay</td><td>Watchdog / health check with retry and backoff</td><td>Stops the pump if the well runs dry, waits, tries again</td></tr>
+    <tr><td>Breaker (RCBO)</td><td>The circuit breaker pattern (it is literally named after this)</td><td>Cuts power on overload or on current leaking to earth, which protects people</td></tr>
+    <tr><td>Auto / Off / Manual selector</td><td>A feature flag or mode switch</td><td>Lets a person take over without rewiring</td></tr>
+  </table></div>
+
+  <h2 id="two">Two circuits: the brain and the muscle</h2>
+  <p>There are two separate circuits in the box, joined by the contactor.</p>
+  <div class="cards">
+    <div class="card"><h4>Control circuit (the brain)</h4><div class="dev">Like your app's logic: low power, low risk</div><p>A small transformer gives a safe low voltage (24 V AC is common). It runs through the selector, the floats, the rain sensor and the dry-run relay, and ends at the contactor's coil. Tiny current, so thin cable is fine, and it is much safer to have this low voltage going out to floats sitting in water.</p></div>
+    <div class="card"><h4>Power circuit (the muscle)</h4><div class="dev">Like the actuator your code finally triggers</div><p>House power goes through the breaker (RCBO), through the contactor's main contacts, to the pump's own control box and down to the motor in the well. Thick cable, real current. When the coil is energised, the main contacts snap shut and the pump runs.</p></div>
+  </div>
+  <p class="hintline">In a ladder diagram (the standard drawing for this kind of control), the control circuit is drawn as "rungs" between two rails. Current flows left to right; the coil at the end of a rung turns on only if a closed path exists. Try it below.</p>
+
+  <h2 id="sim">Try the wiring</h2>
+  <p>Click the switches below, or click a contact in the diagram. Live wires turn yellow. When a closed path reaches the coil K1, the contactor pulls in and the pump runs.</p>
+  <div class="sim">
+    <div class="ctrls" id="ctrls"></div>
+    <div class="scroll"><svg class="ladder" id="ladder" viewBox="0 0 920 400" role="img" aria-label="Ladder diagram of the pump control"></svg></div><p class="hintline mob">Swipe the diagram sideways to see all of it.</p>
+    <div class="out" id="out"></div>
+    <div class="expr" id="expr"></div>
+    <p class="hintline">Power side (not drawn): breaker → K1 main contacts → pump control box → pump. K1's main contacts close exactly when the coil above is energised.</p>
+  </div>
+
+  <h3>The other way to get hysteresis: a latch</h3>
+  <p>A tethered cable float has hysteresis built in: it tips "on" when the water falls low and only tips "off" when the water is high again. If you instead use two simple floats (one low, one high), you build the memory with the contactor itself, using a spare contact of K1 wired in parallel with the low float. This is called a seal-in circuit:</p>
+<pre><span class="c">// two simple floats + a seal-in contact = an SR latch</span>
+pumpRuns = (LOW_FLOAT_LOW <span class="k">||</span> K1_AUX_CLOSED) <span class="k">&amp;&amp;</span> HIGH_FLOAT_NOT_REACHED <span class="k">&amp;&amp;</span> safe;
+<span class="c">// starts at "low", K1 then holds itself on, and only the high float can break the hold</span></pre>
+  <p>Both work. The tethered float is simpler (one sensor, no latch wiring), so that is what the plan uses.</p>
+
+  <h2 id="parts">Each part, explained</h2>
+  <div class="cards">
+    <div class="card"><h4>RCBO breaker (2-pole)</h4><div class="dev">Circuit breaker pattern + a safety interlock</div><p>Trips on overload or short circuit, and also when current leaks to earth (for example through a person or a wet fault). 2-pole so it cuts both live wires. Has a TEST button: press it monthly.</p></div>
+    <div class="card"><h4>Contactor K1</h4><div class="dev">A relay built for motors: small coil, big contacts</div><p>Its coil is the "output" of the logic. Pick one whose coil voltage matches the control circuit, and whose contacts are rated well above the pump motor's current. It usually has a spare auxiliary contact for the lamps.</p></div>
+    <div class="card"><h4>Control transformer</h4><div class="dev">The power supply for the logic</div><p>Steps house power down to a safe low voltage for everything that goes out to the yard. Protected by its own small fuse or breaker.</p></div>
+    <div class="card"><h4>Selector switch and lamps</h4><div class="dev">Mode flag + status LEDs</div><p>Auto / Off / Manual on the door. Green lamp is driven by K1 (pump running); red lamp by K1's opposite contact (pump held off). Same lamps as the 3D model.</p></div>
+    <div class="card"><h4>Tank fill float</h4><div class="dev">Schmitt trigger</div><p>A cable float with a weight clamped on its cable, hanging inside the tank. Wired on its "fill" pair of wires: closed when tipped down (tank low), open when floating up (tank full). Where you clamp the weight sets the gap between on and off.</p></div>
+    <div class="card"><h4>Reserve float</h4><div class="dev">An override condition in the OR</div><p>Another cable float, hung lower. It closes only when the tank is very low, which lets the pump run even during a long drizzle so the house never runs dry.</p></div>
+    <div class="card"><h4>Rain sensor</h4><div class="dev">An input with a built-in debounce</div><p>An irrigation-type rain sensor: absorbent discs swell when wet and open a switch; they dry out over hours and close it again. Mounted in open sky, not under the roof edge. Wired in series as "dry = closed".</p></div>
+    <div class="card"><h4>Sand-drum high float</h4><div class="dev">Back-pressure / rate limit</div><p>A small float just below the drum's overflow, wired so it is closed normally and opens when the water rises too high. If the sand clogs, the pump stops instead of wasting well water down the overflow.</p></div>
+    <div class="card"><h4>Dry-run relay</h4><div class="dev">Watchdog with retry</div><p>Watches the pump. The common type measures the motor's current: a pump sucking air draws noticeably less, so the relay opens its contact, waits a set time, then lets it try again. Its contact sits in the "safe" part of the chain.</p></div>
+    <div class="card"><h4>Terminal blocks, cable and conduit</h4><div class="dev">Clean interfaces</div><p>Every field wire lands on a numbered terminal, never twisted onto another wire. Control cables run in their own conduit, separate from the pump's power cable. Label both ends of every wire.</p></div>
+  </div>
+
+  <h2 id="build">Build steps</h2>
+  <ol class="steps">
+    <li><b class="t">Collect the facts first</b>Read the pump's nameplate (power, current, voltage), check how many live wires feed the yard, and confirm the board has a free 2-pole slot. These decide the breaker and contactor sizes.
+      <ul><li>Photograph the nameplate and the existing pump control box for the electrician.</li></ul></li>
+    <li><b class="t">Mount the box and plan the layout</b>Fix the weatherproof (IP65) box on its post in the shade, cable entries at the bottom so water cannot run in. Clip a DIN rail inside.
+      <ul><li>Left to right on the rail: RCBO, small fuse/breaker for the control transformer, transformer, contactor K1, dry-run relay, terminal blocks.</li><li>Selector switch and the two lamps go through holes in the door.</li></ul></li>
+    <li><b class="t">Lay the conduit</b>Run the conduits in a shallow trench: one from the house board (power in), one to the well head (power out to the pump), and one control conduit that branches to the tank, the sand drum and the rain sensor. Leave a pull string in each.</li>
+    <li><b class="t">Power circuit (electrician)</b>House board → 2-pole RCBO → K1 main contacts (both live wires) → the pump's existing control box → pump. Earth wire bonded through to the pump and the box. Nothing else shares this circuit.</li>
+    <li><b class="t">Control circuit</b>After the RCBO, feed the control transformer through its own small fuse. From its low-voltage side, wire the rung exactly like the diagram above:
+      <ul><li>Selector AUTO → tank fill float → (rain sensor ∥ reserve float) → junction</li><li>Selector MANUAL → straight to the junction</li><li>Junction → drum high float → dry-run relay contact → K1 coil → back to the transformer</li><li>K1 auxiliary NO → green lamp; K1 auxiliary NC → red lamp</li></ul></li>
+    <li><b class="t">Fit the tank floats</b>Pass the two float cables through a cable gland in the tank lid into the junction box. Hang the fill float so it tips down well before the tank is empty, and the reserve float lower. Keep them away from the inlet pipe so the incoming water does not knock them about.</li>
+    <li><b class="t">Fit the drum float</b>Mount the small float just under the overflow outlet, away from where the well water sprays in. Check it moves freely and opens its contact when lifted.</li>
+    <li><b class="t">Fit the rain sensor</b>On a bracket at the gutter corner, open to the sky, clear of the roof and of splashes. Set its "how wet before it trips" dial to the middle to start.</li>
+    <li><b class="t">Set the dry-run relay</b>Run the pump with a full well, note the normal current, and set the trip point a little below it, with a retry delay of tens of minutes so the well can recover. Follow the relay's own manual.</li>
+    <li><b class="t">Label and document</b>Number every terminal, label every cable at both ends, and tape a copy of the ladder diagram inside the door. Future you (or the next electrician) will thank you.</li>
+  </ol>
+
+  <h2 id="test">Test it like code: unit, then integration</h2>
+  <ol class="steps">
+    <li><b class="t">Unit tests, power off</b>With the RCBO off, use a multimeter on continuity (the beep setting) across each sensor's terminals. Lift and drop each float by hand, wet and dry the rain sensor, and confirm each one opens and closes the way the diagram says.</li>
+    <li><b class="t">Logic test, pump disconnected</b>Switch the RCBO on with the pump's wires disconnected at the contactor output. Now only the brain is live. Walk through each scenario from the 3D page (sunny and low, raining, long drizzle, tank full, drum brimming, switch on Off) by moving the real floats and spraying the rain sensor, and check that K1 clicks in and the lamps match.</li>
+    <li><b class="t">Integration test, pump connected</b>Reconnect the pump. Let it fill the tank from low to full once while you watch: it should stop by itself at full, and stay off until the tank drops low again.</li>
+    <li><b class="t">Failure tests</b>Press the RCBO's TEST button (it must trip). Lift the drum float while the pump runs (it must stop). If the dry-run relay has a test function, use it.</li>
+    <li><b class="t">Monitor for a week</b>Note when the pump starts and stops. If it starts and stops many times an hour, the float's on/off gap is too small; move the weight on its cable.</li>
+  </ol>
+
+  <h2 id="fix">If it misbehaves</h2>
+  <div class="tbl"><table>
+    <tr><th>Symptom</th><th>Likely cause</th><th>Check</th></tr>
+    <tr><td>Pump never starts, red lamp on</td><td>One switch in the chain is open</td><td>Selector on Auto? Dry-run relay tripped? Drum float stuck up? Test each with the meter.</td></tr>
+    <tr><td>Nothing lights up at all</td><td>No control power</td><td>RCBO on? Control transformer fuse?</td></tr>
+    <tr><td>Pump starts and stops very often</td><td>Too little hysteresis</td><td>Move the weight on the fill float's cable to widen the on/off gap.</td></tr>
+    <tr><td>Pump runs while it is raining</td><td>Rain sensor not tripping, or reserve float low</td><td>Raise the rain sensor's sensitivity; check the reserve float is not stuck down.</td></tr>
+    <tr><td>Pump stays off long after rain</td><td>Rain sensor slow to dry</td><td>Turn its dry-out setting toward faster, or move it to a sunnier spot.</td></tr>
+    <tr><td>RCBO keeps tripping</td><td>Leakage to earth</td><td>Stop and call the electrician: a wet joint or damaged pump cable can be dangerous.</td></tr>
+  </table></div>
+  <p class="hintline">This page explains the plan; it is not a substitute for a licensed electrician or the manuals of the actual parts you buy.</p>
+</div>
+
+<script>
+const S = { sw:'auto', fill:true, rain:true, reserve:false, drum:true, well:true };
+const LABELS = {
+  fill: ['Tank fill float', 'Tank low (closed)', 'Tank full (open)'],
+  rain: ['Rain sensor', 'Dry (closed)', 'Wet (open)'],
+  reserve: ['Reserve float', 'Very low (closed)', 'Not very low (open)'],
+  drum: ['Sand-drum float', 'OK (closed)', 'Brimming (open)'],
+  well: ['Dry-run relay', 'Well OK (closed)', 'Tripped (open)'],
+};
+const ctrls = document.getElementById('ctrls');
+function seg(label, opts, get, set) {
+  const d = document.createElement('div'); d.className = 'ctrl'; d.innerHTML = `<span>${label}</span>`;
+  const g = document.createElement('div'); g.className = 'seg';
+  opts.forEach(([t, v]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { set(v); render(); }; b._v = v; b._get = get; g.appendChild(b); });
+  d.appendChild(g); ctrls.appendChild(d);
+}
+seg('Selector', [['Auto', 'auto'], ['Off', 'off'], ['Manual', 'manual']], () => S.sw, v => S.sw = v);
+Object.entries(LABELS).forEach(([k, [l, a, b]]) => seg(l, [[a, true], [b, false]], () => S[k], v => S[k] = v));
+
+const NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('ladder');
+const el = (tag, attrs, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+const wires = [], blades = [];
+function wire(node, pts) { const p = el('polyline', { points: pts.map(q => q.join(',')).join(' '), class: 'wire' }); p._node = node; wires.push(p); }
+function contact(key, x, y, label, sub, nodeOut, isClosed, onClick) {
+  el('line', { x1: x, y1: y - 12, x2: x, y2: y + 12, class: 'cbar' }); el('line', { x1: x + 40, y1: y - 12, x2: x + 40, y2: y + 12, class: 'cbar' });
+  const b = el('line', { class: 'blade' }); b._closed = isClosed; b._node = nodeOut; b._x = x; b._y = y; blades.push(b);
+  const t = el('text', { x: x + 20, y: y - 20, 'text-anchor': 'middle' }); t.textContent = label;
+  if (sub) { const s = el('text', { x: x + 20, y: y + 30, 'text-anchor': 'middle', class: 'lbl' }); s.textContent = sub; }
+  if (onClick) { const h = el('rect', { x: x - 14, y: y - 36, width: 68, height: 76, rx: 8, class: 'hit' }); h.onclick = () => { onClick(); render(); }; }
+}
+// rails
+el('line', { x1: 30, y1: 30, x2: 30, y2: 370, class: 'wire live' }); el('line', { x1: 890, y1: 30, x2: 890, y2: 370, class: 'wire' });
+el('text', { x: 30, y: 22, 'text-anchor': 'middle' }).textContent = '24 V'; el('text', { x: 890, y: 22, 'text-anchor': 'middle' }).textContent = '0 V';
+// manual path (y=60) and main path (y=130), OR branch (y=200)
+wire('rail', [[30, 60], [90, 60]]); wire('J', [[130, 60], [430, 60], [430, 130]]);
+wire('rail', [[30, 130], [90, 130]]); wire('A', [[130, 130], [180, 130]]);
+wire('F', [[220, 130], [280, 130]]); wire('F', [[250, 130], [250, 200], [280, 200]]);
+wire('J', [[320, 130], [430, 130]]); wire('J', [[320, 200], [380, 200], [380, 130]]);
+wire('J', [[430, 130], [470, 130]]); wire('D', [[510, 130], [570, 130]]); wire('C', [[610, 130], [700, 130]]);
+wire('C0', [[740, 130], [890, 130]]);
+contact('man', 90, 60, 'MANUAL', 'selector', 'J', () => S.sw === 'manual', () => S.sw = S.sw === 'manual' ? 'off' : 'manual');
+contact('auto', 90, 130, 'AUTO', 'selector', 'A', () => S.sw === 'auto', () => S.sw = S.sw === 'auto' ? 'off' : 'auto');
+contact('fill', 180, 130, 'Tank fill', 'closed = low', 'F', () => S.fill, () => S.fill = !S.fill);
+contact('rain', 280, 130, 'Rain sensor', 'closed = dry', 'J', () => S.rain, () => S.rain = !S.rain);
+contact('reserve', 280, 200, 'Reserve', 'closed = very low', 'J', () => S.reserve, () => S.reserve = !S.reserve);
+contact('drum', 470, 130, 'Drum float', 'closed = OK', 'D', () => S.drum, () => S.drum = !S.drum);
+contact('well', 570, 130, 'Dry-run', 'closed = well OK', 'C', () => S.well, () => S.well = !S.well);
+const coil = el('circle', { cx: 720, cy: 130, r: 20, class: 'coil' }); el('text', { x: 720, y: 135, 'text-anchor': 'middle' }).textContent = 'K1';
+el('text', { x: 720, y: 170, 'text-anchor': 'middle', class: 'lbl' }).textContent = 'contactor coil';
+// lamp rungs
+wire('rail', [[30, 270], [470, 270]]); wire('G', [[510, 270], [700, 270]]); wire('G0', [[740, 270], [890, 270]]);
+wire('rail', [[30, 340], [470, 340]]); wire('R', [[510, 340], [700, 340]]); wire('R0', [[740, 340], [890, 340]]);
+contact('k1no', 470, 270, 'K1 aux (NO)', 'follows the coil', 'G', () => run, null);
+contact('k1nc', 470, 340, 'K1 aux (NC)', 'opposite of the coil', 'R', () => !run, null);
+const lg = el('circle', { cx: 720, cy: 270, r: 16, class: 'lamp' }); el('text', { x: 760, y: 262, class: 'lbl' }).textContent = 'green: running';
+const lr = el('circle', { cx: 720, cy: 340, r: 16, class: 'lamp' }); el('text', { x: 760, y: 332, class: 'lbl' }).textContent = 'red: held off';
+
+let run = false;
+function render() {
+  const N = { rail: true };
+  N.A = S.sw === 'auto'; N.F = N.A && S.fill;
+  N.J = S.sw === 'manual' || (N.F && (S.rain || S.reserve));
+  N.D = N.J && S.drum; N.C = N.D && S.well; run = N.C;
+  N.G = run; N.R = !run;
+  wires.forEach(w => w.classList.toggle('live', !!N[w._node]));
+  blades.forEach(b => { const c = b._closed(), x = b._x, y = b._y;
+    b.setAttribute('x1', x); b.setAttribute('y1', y); b.setAttribute('x2', c ? x + 40 : x + 34); b.setAttribute('y2', c ? y : y - 16);
+    b.classList.toggle('live', c && !!N[b._node]); });
+  coil.classList.toggle('on', run); lg.setAttribute('class', 'lamp' + (run ? ' g' : '')); lr.setAttribute('class', 'lamp' + (run ? '' : ' r'));
+  ctrls.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b._get() === b._v));
+  let why;
+  if (S.sw === 'off') why = 'Selector on Off: neither path from the left rail is closed.';
+  else if (!S.drum) why = 'The drum float is open, so the safety part of the chain is broken.';
+  else if (!S.well) why = 'The dry-run relay has opened, so the safety part of the chain is broken.';
+  else if (S.sw === 'manual') why = 'Manual bypasses the tank and weather contacts, but still needs the drum and well contacts.';
+  else if (!S.fill) why = 'The tank fill float is open (tank full), so the Auto path stops there.';
+  else if (!S.rain && !S.reserve) why = 'Both branches of the OR are open: it is raining and the tank is not very low.';
+  else if (!S.rain) why = 'Raining, but the reserve branch is closed (tank very low), so current still gets through.';
+  else why = 'Every contact on the Auto path is closed, so current reaches the coil.';
+  document.getElementById('out').innerHTML = `<b class="${run ? 'on' : 'off'}">K1 ${run ? 'energised: pump RUNS' : 'off: pump STOPPED'}</b> — ${why}`;
+  const v = (b, n) => `<span class="${b ? 't' : 'f'}">${n}</span>`;
+  document.getElementById('expr').innerHTML = `pump = ((${v(S.sw === 'auto', 'AUTO')} && ${v(S.fill, 'FILL')} && (${v(S.rain, 'DRY')} || ${v(S.reserve, 'RESERVE')})) || ${v(S.sw === 'manual', 'MANUAL')}) && ${v(S.drum, 'DRUM_OK')} && ${v(S.well, 'WELL_OK')} = ${v(run, String(run))}`;
+}
+render();
+</script>
+</body>
+</html>
