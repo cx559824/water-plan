@@ -101,6 +101,7 @@ const GROUPS = [
   { title: 'From the deep well', items: [
     { tag:'W', name:'Deep well and pump', nodes:['Submersible_Pump','Well_Cap'], d:'Our existing deep well. A pump down in the well pushes the raw water up and out.' },
     { tag:'1', name:'Spin-down filter', nodes:['SpinDown_Filter'], d:'Catches sand and grit first, so the sand filter does not clog quickly. It gets rinsed out now and then.' },
+    { tag:'C', name:'Well pump control box', nodes:['Well_Control_Box'], d:'Switches the well pump on by itself when the tank is low and it is not raining, and off when the tank is full, the sand filter is brimming, or the well runs dry. Has an Auto / Off / Manual switch.' },
     { tag:'2', name:'Flow valve', nodes:['Well_FlowLimit_Valve'], d:'Slows the well water to the pace the sand filter can handle, so nothing overflows or goes to waste.' },
   ]},
   { title: 'From the roof (rain)', items: [
@@ -132,6 +133,7 @@ const STEPS = [
   { t:'Overflow in heavy rain', nodes:['R7_'], d:'In a heavy downpour more water can arrive than the sand can pass. The extra spills out of this pipe to the drain instead of over the top.' },
   { t:'Into the storage tank', nodes:['R8_','R9_','Tank_Bestank'], d:'Filtered water runs downhill into the storage tank. Its inlet pipe reaches down near the bottom, so incoming water does not stir up anything that has settled.' },
   { t:'Rain first, the well only tops up', nodes:['Tank_FloatSwitch','Tank_Overflow','Tank_Bestank'], d:'A float switch in the tank turns the well pump off when the tank is full. After a rain we use the free rainwater first, and the well only tops up what the rain does not cover. If the tank ever overfills, its own overflow sends the extra to the drain.' },
+  { t:'The well pump runs itself', nodes:['Well_Control_Box','Well_Rain_Sensor','Drum_High_Float','Tank_FloatSwitch','Control_Wire'], d:'A control box at the well decides when the well pump runs. It starts the pump only when the tank is low and it is not raining. It stops the pump when the tank is full, when the sand filter is about to brim over, or when the well itself runs low. A small rain sensor at the gutter keeps the pump off while it rains, so the free rainwater fills the tank first. If the tank gets very low during a long drizzle, a second float lets the pump run anyway so we never run out. An Auto / Off / Manual switch lets us take over at any time.' },
   { t:'Pump house', nodes:['Pump_','Bladder_Tank','PumpHouse_','Suction_'], d:'Our existing pump and pressure tank sit beside the tank under a small roof. The tank feeds the pump by gravity, which is easy on the pump. The pump keeps pressure in the house pipes, and a cartridge filter here catches any fine sand that slipped through.' },
   { t:'Every tap in the house', nodes:['House_Supply','House_MainValve','To_Other_Taps'], d:'From the pump house, clean water goes into the house for showers, washing, laundry, toilets and cooking. This water is clean, but not yet treated for drinking.' },
   { t:'Drinking water at the kitchen sink', nodes:['K1_','K2_','K3_','K4_','Kitchen_Feed'], d:'At the kitchen sink a small line goes through a fine filter, then a carbon filter for taste and smell, then a UV lamp that kills germs, and out of its own drinking-water tap. In a power cut the lamp is off, so boil water from that tap until power returns.' },
@@ -244,7 +246,7 @@ let heavy = false;
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), clock = new THREE.Clock();
 function stepFlows(dt) {
   flows.forEach(f => {
-    if (!f.mesh.parent.visible) return;
+    if (!f.mesh.visible || !f.mesh.parent.visible) return;
     const boost = heavy && (f.k === 'rain' || f.k === 'filter') ? 2 : 1;
     f.t = (f.t + dt * f.s * boost / f.len) % 1;
     for (let k = 0; k < f.n; k++) { f.path.getPointAt((f.t + k / f.n) % 1, _v); f.mesh.setMatrixAt(k, _m.makeTranslation(_v.x, _v.y, _v.z)); }
@@ -297,6 +299,8 @@ function stepRain(dt) {
 }
 function setHeavy(on) {
   heavy = on; rainDrops.visible = on; overflowGroup.visible = on;
+  flows.forEach(f => { if (f.k === 'raw') f.mesh.visible = !on; }); // the rain sensor keeps the well pump off while it rains
+  if (window._pumpLamp) window._pumpLamp.material.color.set(on ? 0xd03030 : 0x34d058);
   scene.background = on ? skyRain : skyDay; sun.intensity = on ? 1.4 : 3.2; hemi.intensity = on ? 1.7 : 1.5;
   if (scene.fog) scene.fog.color.set(on ? 0xaab3bd : 0xfde7c4);
   heavyBtn.classList.toggle('on', on);
@@ -333,6 +337,19 @@ function select(it) {
 const FADE = { House_Walls:0.18, Kitchen_Cabinet:0.15, Tank_Bestank:0.5, R6_Sand_Drum:0.18, R4_FirstFlush_Chamber:0.45, R6_Drum_Lid:0.3, R6_Layer:0.55, SpinDown_Filter:0.6 };
 new GLTFLoader().load('model.glb', gltf => {
   model = gltf.scene; scene.add(model);
+  // Well pump automation (added here, not in the CAD file): control box, rain sensor, sand-filter high float, and signal wires.
+  { const add = (name, geo, color, x, y, z) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color })); m.name = name; m.position.set(x, y, z); m.castShadow = true; model.add(m); return m; };
+    add('Well_Control_Box', new THREE.BoxGeometry(0.24, 0.32, 0.12), 0xd9dde2, 2.31, 1.0, 2.32);
+    window._pumpLamp = add('Well_Control_Box_Lamp', new THREE.SphereGeometry(0.025, 12, 8), 0x34d058, 2.37, 1.12, 2.385);
+    window._pumpLamp.material = new THREE.MeshBasicMaterial({ color: 0x34d058 });
+    add('Well_Rain_Sensor', new THREE.BoxGeometry(0.09, 0.06, 0.09), 0x3a3f45, 7.66, 3.06, 2.62);
+    add('Drum_High_Float', new THREE.CylinderGeometry(0.03, 0.03, 0.08, 12), 0xf0a020, 7.18, 2.44, 2.4);
+    const wire = (pts) => { const g = new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(...p)));
+      const l = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0x2b2b2b, dashSize: 0.12, gapSize: 0.06 })); l.computeLineDistances(); l.name = 'Control_Wire'; model.add(l); };
+    wire([[2.31, 0.84, 2.32], [2.31, 0.04, 2.6], [7.66, 0.04, 2.6], [7.66, 3.03, 2.62]]);          // rain sensor
+    wire([[2.31, 0.84, 2.32], [2.31, 0.04, 2.55], [4.9, 0.04, 2.55], [4.9, 1.21, 2.42]]);          // tank float
+    wire([[2.31, 0.84, 2.32], [2.31, 0.04, 2.58], [7.3, 0.04, 2.58], [7.3, 2.44, 2.4], [7.18, 2.44, 2.4]]); // sand-filter high float
+    wire([[2.31, 0.84, 2.32], [2.31, 0.04, 2.32], [0, 0.04, 0.2], [0, 0.34, 0]]); }                 // power to the well pump
   model.traverse(o => {
     if (!o.isMesh) return;
     let n = o, name = ''; while (n && !name) { name = n.name || ''; n = n.parent; }
