@@ -63,6 +63,18 @@
   #caption .x { margin-left:auto; display:flex; gap:6px; }
   #caption .x button { font:inherit; font-size:13px; color:var(--text); background:#2c3036; border:1px solid var(--line); border-radius:7px; padding:4px 10px; cursor:pointer; }
   #caption .body { color:var(--text); font-size:14.5px; }
+  .sim p { margin:0 0 8px; font-size:13.5px; color:var(--muted); }
+  .sim .scen { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .sim button { font:inherit; font-size:12.5px; color:var(--text); background:#2c3036; border:1px solid var(--line); border-radius:7px; padding:5px 9px; cursor:pointer; }
+  .sim button.on { border-color:var(--amber); color:var(--amber); }
+  .sim .row { display:flex; align-items:center; gap:8px; margin:5px 0; }
+  .sim .row > span { width:76px; flex:none; font-size:12.5px; color:var(--muted); }
+  .sim .seg { display:flex; flex-wrap:wrap; gap:4px; }
+  .sim .seg button { padding:4px 8px; }
+  .sim .out, #pumpBadge { margin-top:10px; padding:9px 11px; border-radius:9px; background:#262a30; font-size:13.5px; }
+  .sim .out b, #pumpBadge b { display:block; margin-bottom:3px; }
+  b.on { color:#5fe08a; } b.off { color:#ff7a6b; }
+  #pumpBadge { position:fixed; left:16px; top:128px; max-width:330px; margin:0; background:rgba(23,25,28,.9); border:1px solid var(--line); z-index:5; color:var(--text); }
   @media (max-width: 760px) {
     header { padding:6px 10px; }
     header p { display:none; }
@@ -74,6 +86,8 @@
     #caption { left:8px; right:8px; bottom:8px; top:auto; max-height:46vh; overflow:auto; }
     #caption .body { font-size:14px; }
     #hint { display:none; }
+    #pumpBadge { top:92px; left:8px; right:8px; max-width:none; font-size:12.5px; padding:6px 9px; }
+    body.touring #pumpBadge { display:none; }
   }
 </style>
 <script type="importmap">
@@ -133,16 +147,22 @@ const STEPS = [
   { t:'Overflow in heavy rain', nodes:['R7_'], d:'In a heavy downpour more water can arrive than the sand can pass. The extra spills out of this pipe to the drain instead of over the top.' },
   { t:'Into the storage tank', nodes:['R8_','R9_','Tank_Bestank'], d:'Filtered water runs downhill into the storage tank. Its inlet pipe reaches down near the bottom, so incoming water does not stir up anything that has settled.' },
   { t:'Rain first, the well only tops up', nodes:['Tank_FloatSwitch','Tank_Overflow','Tank_Bestank'], d:'A float switch in the tank turns the well pump off when the tank is full. After a rain we use the free rainwater first, and the well only tops up what the rain does not cover. If the tank ever overfills, its own overflow sends the extra to the drain.' },
-  { t:'The well pump runs itself', nodes:['Well_Control_Box','Well_Rain_Sensor','Drum_High_Float','Tank_FloatSwitch','Control_Wire'], d:'A control box at the well decides when the well pump runs. It starts the pump only when the tank is low and it is not raining. It stops the pump when the tank is full, when the sand filter is about to brim over, or when the well itself runs low. A small rain sensor at the gutter keeps the pump off while it rains, so the free rainwater fills the tank first. If the tank gets very low during a long drizzle, a second float lets the pump run anyway so we never run out. An Auto / Off / Manual switch lets us take over at any time.' },
+  { t:'The well pump runs itself', nodes:['Well_Control_','Well_Rain_Sensor','Drum_High_Float','Tank_FloatSwitch','Tank_Junction','Tank_Reserve','Control_Conduit'], d:'A control box at the well decides when the well pump runs. It starts the pump only when the tank is low and it is not raining. It stops the pump when the tank is full, when the sand filter is about to brim over, or when the well itself runs low. A small rain sensor at the gutter keeps the pump off while it rains, so the free rainwater fills the tank first. If the tank gets very low during a long drizzle, a second float lets the pump run anyway so we never run out. An Auto / Off / Manual switch lets us take over at any time.' },
   { t:'Pump house', nodes:['Pump_','Bladder_Tank','PumpHouse_','Suction_'], d:'Our existing pump and pressure tank sit beside the tank under a small roof. The tank feeds the pump by gravity, which is easy on the pump. The pump keeps pressure in the house pipes, and a cartridge filter here catches any fine sand that slipped through.' },
   { t:'Every tap in the house', nodes:['House_Supply','House_MainValve','To_Other_Taps'], d:'From the pump house, clean water goes into the house for showers, washing, laundry, toilets and cooking. This water is clean, but not yet treated for drinking.' },
   { t:'Drinking water at the kitchen sink', nodes:['K1_','K2_','K3_','K4_','Kitchen_Feed'], d:'At the kitchen sink a small line goes through a fine filter, then a carbon filter for taste and smell, then a UV lamp that kills germs, and out of its own drinking-water tap. In a power cut the lamp is off, so boil water from that tap until power returns.' },
   { t:'Looking after it', nodes:null, d:'Rinse the leaf screens and the spin-down filter regularly. Open the first-flush cap now and then to clear silt. Scrape the top of the sand when the filter slows. Change the cartridges when the water pressure drops, and the UV lamp once a year. Have the drinking water tested by a lab before relying on it, then once a year.' },
 ];
 let stepIx = -1, lit = [];
+// Control box lamps: green = well pump allowed to run, red = held off (here: by the rain sensor).
+function lampState() {
+  if (window._pumpLamp) window._pumpLamp.material.emissive.setHex(pumpOn ? 0x22cc44 : 0x000000);
+  if (window._faultLamp) window._faultLamp.material.emissive.setHex(pumpOn ? 0x000000 : 0xcc2222);
+}
 function light(objs) {
   lit.forEach(o => o.material.emissive && o.material.emissive.setHex(0x000000));
   lit = objs; lit.forEach(o => o.material.emissive && o.material.emissive.setHex(0x5a3c00));
+  lampState();
 }
 function showStep(i) {
   stepIx = (i + STEPS.length) % STEPS.length; const s = STEPS[stepIx];
@@ -155,6 +175,12 @@ function showStep(i) {
   if (!model) return;
   const objs = s.nodes ? find(s.nodes) : [];
   light(objs); flyTo(objs.length ? boundsOf(objs) : sysBox, objs.length ? 1.8 : 0.85);
+}
+function renderSim() {
+  document.querySelectorAll('.sim .seg button').forEach(b => b.classList.toggle('on', JSON.stringify(S[b.dataset.k]) === b.dataset.v));
+  const html = `<b class="${pumpOn ? 'on' : 'off'}">Well pump: ${pumpOn ? 'RUNNING' : 'OFF'}</b><span>${pumpWhy}</span>`;
+  const out = document.querySelector('.sim .out'); if (out) out.innerHTML = html;
+  const bd = document.getElementById('pumpBadge'); if (bd) bd.innerHTML = html;
 }
 function closeTour() { stopPlay(); if (tourRain) { setHeavy(false); tourRain = false; } document.body.classList.remove('touring'); document.getElementById('caption').style.display = 'none'; stepIx = -1; light([]); document.querySelectorAll('ol.steps li').forEach(li => li.classList.remove('on')); }
 document.getElementById('next').onclick = () => { stopPlay(); showStep(stepIx + 1); };
@@ -271,6 +297,7 @@ function waterMat(color, opacity, clipY) {
   const w = 2 * Math.sqrt(r * r - (lvl - cy) ** 2);
   const top = new THREE.Mesh(new THREE.PlaneGeometry(1.6, w), waterMat(0x5fb4f0, 0.55));
   top.rotation.x = -Math.PI / 2; top.position.set(5.32, lvl, 2.4); scene.add(top);
+  window._tank = { body, top, r, cy, w0: w };
   const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.035, 40), waterMat(0x4aa8ff, 0.6));
   pool.position.set(7.0, 2.45, 2.4); scene.add(pool);
   const flush = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 2.27, 24), waterMat(0x9a7a4a, 0.75));
@@ -297,16 +324,38 @@ function stepRain(dt) {
       p.set([x, rainBox.top, z, x + 0.03, rainBox.top + 0.28, z], i); } }
   a.needsUpdate = true;
 }
-function setHeavy(on) {
-  heavy = on; rainDrops.visible = on; overflowGroup.visible = on;
-  flows.forEach(f => { if (f.k === 'raw') f.mesh.visible = !on; }); // the rain sensor keeps the well pump off while it rains
-  if (window._pumpLamp) window._pumpLamp.material.color.set(on ? 0xd03030 : 0x34d058);
-  scene.background = on ? skyRain : skyDay; sun.intensity = on ? 1.4 : 3.2; hemi.intensity = on ? 1.7 : 1.5;
-  if (scene.fog) scene.fog.color.set(on ? 0xaab3bd : 0xfde7c4);
-  heavyBtn.classList.toggle('on', on);
+// ---- Well pump control: the same rules the real control box uses ----
+const S = { sw:'auto', rain:false, heavy:false, tank:'half', drum:'ok', well:'ok' };
+let pumpOn = true, pumpWhy = '';
+const TANK_Y = { verylow:0.3, low:0.45, half:0.75, full:1.25 };
+function decide() {
+  if (S.sw === 'off') return [false, 'The switch is on Off, so the pump stays off.'];
+  if (S.well === 'dry') return [false, 'The well is running low. The dry-run protector rests the pump and tries again later.'];
+  if (S.drum === 'high') return [false, 'The sand filter is brimming. Its float stops the pump until the water drains through.'];
+  if (S.sw === 'manual') return [true, 'Switch on Manual: the pump runs, but the well and sand-filter protections still work.'];
+  if (S.tank === 'full') return [false, 'The tank is full. The tank float stops the pump.'];
+  if (S.rain && S.tank !== 'verylow') return [false, 'It is raining. The rain sensor holds the pump off so rainwater fills the tank first.'];
+  if (S.rain) return [true, 'It is raining, but the tank is very low. The reserve float lets the pump run anyway so we never run out.'];
+  if (S.tank === 'half') return pumpOn ? [true, 'The tank is half full and the pump was already filling, so it keeps going until the tank is full.']
+                                       : [false, 'The tank is half full. The pump waits until the tank drops low before it starts again.'];
+  return [true, 'The tank is low and it is dry, so the pump fills the tank from the well.'];
 }
+function applyState() {
+  [pumpOn, pumpWhy] = decide(); heavy = S.rain;
+  rainDrops.visible = S.rain; overflowGroup.visible = S.heavy || S.drum === 'high';
+  flows.forEach(f => { if (f.k === 'raw') f.mesh.visible = pumpOn; });
+  scene.background = S.rain ? skyRain : skyDay; sun.intensity = S.rain ? 1.4 : 3.2; hemi.intensity = S.rain ? 1.7 : 1.5;
+  if (scene.fog) scene.fog.color.set(S.rain ? 0xaab3bd : 0xfde7c4);
+  if (window._tank) { const t = window._tank, y = TANK_Y[S.tank];
+    t.body.material.clippingPlanes[0].constant = y; t.top.position.y = y;
+    t.top.scale.y = Math.max(0.05, 2 * Math.sqrt(Math.max(0, t.r * t.r - (y - t.cy) ** 2)) / t.w0); }
+  heavyBtn.classList.toggle('on', S.heavy);
+  lampState(); renderSim();
+}
+function setHeavy(on) { S.rain = on; S.heavy = on; applyState(); }
 const heavyBtn = document.createElement('button'); heavyBtn.textContent = 'Heavy rain'; heavyBtn.className = 'flow rainbtn';
-heavyBtn.onclick = () => setHeavy(!heavy); viewsEl.appendChild(heavyBtn);
+heavyBtn.onclick = () => setHeavy(!S.heavy); viewsEl.appendChild(heavyBtn);
+const badge = document.createElement('div'); badge.id = 'pumpBadge'; document.body.appendChild(badge);
 
 const panel = document.getElementById('panel');
 { const h = document.createElement('h2'); h.textContent = 'How the water flows'; panel.appendChild(h);
@@ -316,6 +365,41 @@ const panel = document.getElementById('panel');
   const ol = document.createElement('ol'); ol.className = 'steps';
   STEPS.forEach((s, i) => { const li = document.createElement('li'); li.textContent = s.t; li.onclick = () => showStep(i); ol.appendChild(li); });
   panel.appendChild(ol);
+  const hs = document.createElement('h2'); hs.textContent = 'Try the pump control'; panel.appendChild(hs);
+  const sim = document.createElement('div'); sim.className = 'sim'; panel.appendChild(sim);
+  sim.innerHTML = `<p>Tap a situation, or set each condition yourself, and watch the well pump decide. Green light on the box = pump running, red = held off.</p>
+    <div class="scen"></div>
+    <div class="ctl"></div>
+    <div class="out"></div>`;
+  const SCEN = [
+    ['Sunny, tank low', { sw:'auto', rain:false, heavy:false, tank:'low', drum:'ok', well:'ok' }],
+    ['Raining, tank low', { sw:'auto', rain:true, heavy:false, tank:'low', drum:'ok', well:'ok' }],
+    ['Long drizzle, tank very low', { sw:'auto', rain:true, heavy:false, tank:'verylow', drum:'ok', well:'ok' }],
+    ['Tank full', { sw:'auto', rain:false, heavy:false, tank:'full', drum:'ok', well:'ok' }],
+    ['Sand filter clogging', { sw:'auto', rain:false, heavy:false, tank:'low', drum:'high', well:'ok' }],
+    ['Well running dry', { sw:'auto', rain:false, heavy:false, tank:'low', drum:'ok', well:'dry' }],
+    ['Heavy downpour', { sw:'auto', rain:true, heavy:true, tank:'half', drum:'ok', well:'ok' }],
+    ['Switch on Off', { sw:'off', rain:false, heavy:false, tank:'low', drum:'ok', well:'ok' }],
+  ];
+  const scen = sim.querySelector('.scen');
+  SCEN.forEach(([name, st]) => { const b = document.createElement('button'); b.textContent = name;
+    b.onclick = () => { Object.assign(S, st); applyState(); scen.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      const objs = find(['Well_Control_Box', 'Tank_Bestank', 'R6_Sand_Drum']); if (objs.length) flyTo(boundsOf(objs), 0.85); };
+    scen.appendChild(b); });
+  const CTL = [
+    ['Weather', 'rain', [['Dry', false], ['Raining', true]]],
+    ['Tank', 'tank', [['Very low', 'verylow'], ['Low', 'low'], ['Half', 'half'], ['Full', 'full']]],
+    ['Sand filter', 'drum', [['OK', 'ok'], ['Brimming', 'high']]],
+    ['Well', 'well', [['Has water', 'ok'], ['Running dry', 'dry']]],
+    ['Switch', 'sw', [['Auto', 'auto'], ['Off', 'off'], ['Manual', 'manual']]],
+  ];
+  const ctl = sim.querySelector('.ctl');
+  CTL.forEach(([label, key, opts]) => { const row = document.createElement('div'); row.className = 'row';
+    row.innerHTML = `<span>${label}</span>`; const seg = document.createElement('div'); seg.className = 'seg'; row.appendChild(seg);
+    opts.forEach(([t, val]) => { const b = document.createElement('button'); b.textContent = t; b.dataset.k = key; b.dataset.v = JSON.stringify(val);
+      b.onclick = () => { S[key] = val; if (key === 'rain' && !val) S.heavy = false; scen.querySelectorAll('button').forEach(x => x.classList.remove('on')); applyState(); };
+      seg.appendChild(b); });
+    ctl.appendChild(row); });
   const h2 = document.createElement('h2'); h2.textContent = 'Parts of the system'; panel.appendChild(h2); }
 const key = document.createElement('div'); key.className = 'key';
 key.innerHTML = '<span style="--c:#444">raw well water</span><span style="--c:#e8731a">rain, drains, overflow</span><span style="--c:#2a9a4f">clean water to the house</span><span class="dots">moving dots are the water: <i style="--c:#d9a75a"></i>raw well <i style="--c:#9ad8ff"></i>rain <i style="--c:#2fc4ff"></i>filtered <i style="--c:#fff"></i>drinking</span>';
@@ -335,21 +419,11 @@ function select(it) {
 }
 
 const FADE = { House_Walls:0.18, Kitchen_Cabinet:0.15, Tank_Bestank:0.5, R6_Sand_Drum:0.18, R4_FirstFlush_Chamber:0.45, R6_Drum_Lid:0.3, R6_Layer:0.55, SpinDown_Filter:0.6 };
-new GLTFLoader().load('model.glb', gltf => {
+new GLTFLoader().load('model.glb?v=2026120702', gltf => {
   model = gltf.scene; scene.add(model);
-  // Well pump automation (added here, not in the CAD file): control box, rain sensor, sand-filter high float, and signal wires.
-  { const add = (name, geo, color, x, y, z) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color })); m.name = name; m.position.set(x, y, z); m.castShadow = true; model.add(m); return m; };
-    add('Well_Control_Box', new THREE.BoxGeometry(0.24, 0.32, 0.12), 0xd9dde2, 2.31, 1.0, 2.32);
-    window._pumpLamp = add('Well_Control_Box_Lamp', new THREE.SphereGeometry(0.025, 12, 8), 0x34d058, 2.37, 1.12, 2.385);
-    window._pumpLamp.material = new THREE.MeshBasicMaterial({ color: 0x34d058 });
-    add('Well_Rain_Sensor', new THREE.BoxGeometry(0.09, 0.06, 0.09), 0x3a3f45, 7.66, 3.06, 2.62);
-    add('Drum_High_Float', new THREE.CylinderGeometry(0.03, 0.03, 0.08, 12), 0xf0a020, 7.18, 2.44, 2.4);
-    const wire = (pts) => { const g = new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(...p)));
-      const l = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0x2b2b2b, dashSize: 0.12, gapSize: 0.06 })); l.computeLineDistances(); l.name = 'Control_Wire'; model.add(l); };
-    wire([[2.31, 0.84, 2.32], [2.31, 0.04, 2.6], [7.66, 0.04, 2.6], [7.66, 3.03, 2.62]]);          // rain sensor
-    wire([[2.31, 0.84, 2.32], [2.31, 0.04, 2.55], [4.9, 0.04, 2.55], [4.9, 1.21, 2.42]]);          // tank float
-    wire([[2.31, 0.84, 2.32], [2.31, 0.04, 2.58], [7.3, 0.04, 2.58], [7.3, 2.44, 2.4], [7.18, 2.44, 2.4]]); // sand-filter high float
-    wire([[2.31, 0.84, 2.32], [2.31, 0.04, 2.32], [0, 0.04, 0.2], [0, 0.34, 0]]); }                 // power to the well pump
+  // Well pump automation parts come from the CAD model; light up the run/fault lamps.
+  model.traverse(o => { if (!o.isMesh) return; let n = o, nm = ''; while (n && !nm) { nm = n.name || ''; n = n.parent; }
+    if (nm === 'Well_Control_Lamp') window._pumpLamp = o; if (nm === 'Well_Control_Fault_Lamp') window._faultLamp = o; });
   model.traverse(o => {
     if (!o.isMesh) return;
     let n = o, name = ''; while (n && !name) { name = n.name || ''; n = n.parent; }
@@ -361,7 +435,7 @@ new GLTFLoader().load('model.glb', gltf => {
   box.setFromObject(model); size = box.getSize(new THREE.Vector3()).length();
   model.traverse(o => { if (!o.isMesh) return; let n = o, nm = ''; while (n && !nm) { nm = n.name || ''; n = n.parent; }
     if (!/^(House_|Ground|LabelPlate)/.test(nm)) sysBox.expandByObject(o); });
-  buildRain(box); skyDay = window._skyDay; skyRain = skyTex([[0, '#6f7a86'], [1, '#c3cad2']]);
+  buildRain(box); applyState(); skyDay = window._skyDay; skyRain = skyTex([[0, '#6f7a86'], [1, '#c3cad2']]);
   find(['House_Roof']).forEach(o => o.material.color.set(0xb5553f));
   camera.near = size / 2000; camera.far = size * 20; camera.updateProjectionMatrix();
   const c = box.getCenter(new THREE.Vector3());
