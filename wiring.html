@@ -75,6 +75,19 @@
   .expr .t { color:var(--green); } .expr .f { color:var(--red); }
   .hintline { font-size:13px; color:var(--muted); margin:6px 0 0; }
   .scroll { overflow-x:auto; } .mob { display:none; }
+  /* power diagram */
+  .box { fill:#22252a; stroke:#5a5f68; stroke-width:2; } .box.dash { fill:none; stroke-dasharray:6 5; }
+  .gang { stroke:#8a8f97; stroke-width:2; stroke-dasharray:4 4; }
+  .dot { fill:#c9c6bf; }
+  .fuse { fill:#2a2d33; stroke:#c9c6bf; stroke-width:2; }
+  .xf { fill:none; stroke:#c9c6bf; stroke-width:3; } .xf.on { stroke:var(--amber); }
+  .ct { fill:none; stroke:var(--blue); stroke-width:3; }
+  .earth { stroke:#7fcf6a; stroke-width:3; stroke-dasharray:8 5; fill:none; }
+  .well { fill:#1a2430; stroke:#3d5a78; stroke-width:2; }
+  .motor { fill:#2a2d33; stroke:#c9c6bf; stroke-width:3; } .motor.on { fill:#1f4a2c; stroke:var(--green); }
+  .leak { stroke:var(--red); stroke-width:3; fill:none; stroke-linejoin:round; }
+  .tbtn { fill:#3a2a22; stroke:#ffb36b; stroke-width:1.5; cursor:pointer; } .tbtn:hover { fill:#4a3626; }
+  .pbtn { font:inherit; font-size:13px; color:#ffb36b; background:#2a2118; border:1px solid #6b4a2a; border-radius:8px; padding:5px 10px; cursor:pointer; }
   @media (max-width:640px) { svg.ladder { min-width:700px; } .mob { display:block; } h1 { font-size:25px; } .ctrl > span { min-width:96px; } }
 </style>
 </head>
@@ -90,6 +103,7 @@
     <li><a href="#gates">Gates you already know</a></li>
     <li><a href="#two">Brain and muscle</a></li>
     <li><a href="#sim">Try the wiring</a></li>
+    <li><a href="#power">Power side</a></li>
     <li><a href="#parts">Each part</a></li>
     <li><a href="#build">Build steps</a></li>
     <li><a href="#test">Test it</a></li>
@@ -135,7 +149,7 @@
     <div class="scroll"><svg class="ladder" id="ladder" viewBox="0 0 920 400" role="img" aria-label="Ladder diagram of the pump control"></svg></div><p class="hintline mob">Swipe the diagram sideways to see all of it.</p>
     <div class="out" id="out"></div>
     <div class="expr" id="expr"></div>
-    <p class="hintline">Power side (not drawn): breaker → K1 main contacts → pump control box → pump. K1's main contacts close exactly when the coil above is energised.</p>
+    <p class="hintline">The power side is drawn <a href="#power">further down</a>: K1's main contacts there close exactly when the coil above is energised.</p>
   </div>
 
   <h3>The other way to get hysteresis: a latch</h3>
@@ -144,6 +158,28 @@
 pumpRuns = (LOW_FLOAT_LOW <span class="k">||</span> K1_AUX_CLOSED) <span class="k">&amp;&amp;</span> HIGH_FLOAT_NOT_REACHED <span class="k">&amp;&amp;</span> safe;
 <span class="c">// starts at "low", K1 then holds itself on, and only the high float can break the hold</span></pre>
   <p>Both work. The tethered float is simpler (one sensor, no latch wiring), so that is what the plan uses.</p>
+
+  <h2 id="power">The power side: house to pump</h2>
+  <p>This is the muscle, drawn as wires instead of rungs. The two supply wires always travel together, and the green-yellow earth wire follows them to every metal part. The control circuit above takes its power from the same breaker, through a small fuse and the transformer, so one switch turns off both the brain and the muscle.</p>
+  <div class="sim">
+    <div class="ctrls" id="pctrls"></div>
+    <div class="scroll"><svg class="ladder" id="power-svg" viewBox="0 0 920 430" role="img" aria-label="Wiring diagram of the pump's power circuit"></svg></div><p class="hintline mob">Swipe the diagram sideways to see all of it.</p>
+    <div class="out" id="pout"></div>
+    <p class="hintline">K1 here is the same contactor as in the control diagram above. The selector and the tank float are repeated here so you can start and stop the pump without scrolling. Click TEST on the breaker to trip it.</p>
+  </div>
+
+  <h3>The power side in software terms</h3>
+  <div class="tbl"><table>
+    <tr><th>Hardware</th><th>Software idea</th><th>Why it matters here</th></tr>
+    <tr><td>2-pole breaker and 2-pole contactor</td><td>An atomic operation: both wires switch together, never just one</td><td>In many Philippine homes both supply wires are live. Cutting only one would leave the pump cable live while you think it is off.</td></tr>
+    <tr><td>Residual-current trip (the "RC" in RCBO)</td><td>An invariant check: current out must equal current back</td><td>If a little current goes missing (commonly 30 mA), it is leaking somewhere, maybe through a person, so it cuts both lines in a fraction of a second.</td></tr>
+    <tr><td>Overload trip (the "BO" in RCBO)</td><td>A timeout on a runaway process</td><td>Trips if the motor draws too much for too long (a jammed pump) or instantly on a short circuit.</td></tr>
+    <tr><td>TEST button</td><td>A health check you trigger on purpose</td><td>It leaks a little current deliberately. If the breaker does not trip, replace it.</td></tr>
+    <tr><td>Earth wire</td><td>The fallback path</td><td>If a live wire touches a metal case, the current takes the earth wire and trips the breaker instead of going through someone. It is never switched or fused.</td></tr>
+    <tr><td>Control transformer fed after the breaker</td><td>A shared dependency: one kill switch for everything</td><td>Off at the breaker means the logic is off too, so nothing can restart the pump while someone is working on it.</td></tr>
+    <tr><td>K1 main contacts</td><td>The actuator</td><td>They only switch the supply. The pump's own control box (its starter and capacitor) stays exactly as it is.</td></tr>
+    <tr><td>Dry-run relay sensor</td><td>Observability: a metric on the actuator</td><td>It measures the current the motor draws. A pump sucking air draws less, and the relay opens its contact in the control circuit.</td></tr>
+  </table></div>
 
   <h2 id="parts">Each part, explained</h2>
   <div class="cards">
@@ -166,7 +202,7 @@ pumpRuns = (LOW_FLOAT_LOW <span class="k">||</span> K1_AUX_CLOSED) <span class="
     <li><b class="t">Mount the box and plan the layout</b>Fix the weatherproof (IP65) box on its post in the shade, cable entries at the bottom so water cannot run in. Clip a DIN rail inside.
       <ul><li>Left to right on the rail: RCBO, small fuse/breaker for the control transformer, transformer, contactor K1, dry-run relay, terminal blocks.</li><li>Selector switch and the two lamps go through holes in the door.</li></ul></li>
     <li><b class="t">Lay the conduit</b>Run the conduits in a shallow trench: one from the house board (power in), one to the well head (power out to the pump), and one control conduit that branches to the tank, the sand drum and the rain sensor. Leave a pull string in each.</li>
-    <li><b class="t">Power circuit (electrician)</b>House board → 2-pole RCBO → K1 main contacts (both live wires) → the pump's existing control box → pump. Earth wire bonded through to the pump and the box. Nothing else shares this circuit.</li>
+    <li><b class="t">Power circuit (electrician)</b>House board → 2-pole RCBO → K1 main contacts (both live wires) → the pump's existing control box → pump, exactly as in <a href="#power">the power diagram</a>. Earth wire bonded through to the pump and the box. Nothing else shares this circuit.</li>
     <li><b class="t">Control circuit</b>After the RCBO, feed the control transformer through its own small fuse. From its low-voltage side, wire the rung exactly like the diagram above:
       <ul><li>Selector AUTO → tank fill float → (rain sensor ∥ reserve float) → junction</li><li>Selector MANUAL → straight to the junction</li><li>Junction → drum high float → dry-run relay contact → K1 coil → back to the transformer</li><li>K1 auxiliary NO → green lamp; K1 auxiliary NC → red lamp</li></ul></li>
     <li><b class="t">Fit the tank floats</b>Pass the two float cables through a cable gland in the tank lid into the junction box. Hang the fill float so it tips down well before the tank is empty, and the reserve float lower. Keep them away from the inlet pipe so the incoming water does not knock them about.</li>
@@ -199,7 +235,7 @@ pumpRuns = (LOW_FLOAT_LOW <span class="k">||</span> K1_AUX_CLOSED) <span class="
 </div>
 
 <script>
-const S = { sw:'auto', fill:true, rain:true, reserve:false, drum:true, well:true };
+const S = { sw:'auto', fill:true, rain:true, reserve:false, drum:true, well:true, rcbo:true, leak:false, tripped:'' };
 const LABELS = {
   fill: ['Tank fill float', 'Tank low (closed)', 'Tank full (open)'],
   rain: ['Rain sensor', 'Dry (closed)', 'Wet (open)'],
@@ -208,14 +244,28 @@ const LABELS = {
   well: ['Dry-run relay', 'Well OK (closed)', 'Tripped (open)'],
 };
 const ctrls = document.getElementById('ctrls');
-function seg(label, opts, get, set) {
+function seg(label, opts, get, set, box = ctrls) {
   const d = document.createElement('div'); d.className = 'ctrl'; d.innerHTML = `<span>${label}</span>`;
   const g = document.createElement('div'); g.className = 'seg';
   opts.forEach(([t, v]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { set(v); render(); }; b._v = v; b._get = get; g.appendChild(b); });
-  d.appendChild(g); ctrls.appendChild(d);
+  d.appendChild(g); box.appendChild(d); return d;
 }
-seg('Selector', [['Auto', 'auto'], ['Off', 'off'], ['Manual', 'manual']], () => S.sw, v => S.sw = v);
+const setSw = v => S.sw = v;
+seg('Selector', [['Auto', 'auto'], ['Off', 'off'], ['Manual', 'manual']], () => S.sw, setSw);
 Object.entries(LABELS).forEach(([k, [l, a, b]]) => seg(l, [[a, true], [b, false]], () => S[k], v => S[k] = v));
+
+// breaker: a leak to earth trips it, and it will not stay on while the leak is there
+const pctrls = document.getElementById('pctrls');
+const trip = why => { if (S.rcbo) { S.rcbo = false; S.tripped = why; } };
+const setBreaker = v => { if (!v) { S.rcbo = false; S.tripped = 'off'; } else if (S.leak) trip('leak'); else { S.rcbo = true; S.tripped = ''; } };
+const pressTest = () => trip('test');
+seg('Breaker (RCBO)', [['On', true], ['Off', false]], () => S.rcbo, setBreaker, pctrls);
+seg('Fault', [['None', false], ['Leak to earth', true]], () => S.leak, v => { S.leak = v; if (v) trip('leak'); }, pctrls);
+seg('Selector', [['Auto', 'auto'], ['Off', 'off'], ['Manual', 'manual']], () => S.sw, setSw, pctrls);
+seg('Tank fill float', [['Tank low', true], ['Tank full', false]], () => S.fill, v => S.fill = v, pctrls);
+{ const d = document.createElement('div'); d.className = 'ctrl'; d.innerHTML = '<span>Monthly check</span>';
+  const b = document.createElement('button'); b.className = 'pbtn'; b.textContent = 'Press TEST'; b.onclick = () => { pressTest(); render(); };
+  d.appendChild(b); pctrls.appendChild(d); }
 
 const NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('ladder');
 const el = (tag, attrs, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
@@ -229,7 +279,7 @@ function contact(key, x, y, label, sub, nodeOut, isClosed, onClick) {
   if (onClick) { const h = el('rect', { x: x - 14, y: y - 36, width: 68, height: 76, rx: 8, class: 'hit' }); h.onclick = () => { onClick(); render(); }; }
 }
 // rails
-el('line', { x1: 30, y1: 30, x2: 30, y2: 370, class: 'wire live' }); el('line', { x1: 890, y1: 30, x2: 890, y2: 370, class: 'wire' });
+wire('rail', [[30, 30], [30, 370]]); el('line', { x1: 890, y1: 30, x2: 890, y2: 370, class: 'wire' });
 el('text', { x: 30, y: 22, 'text-anchor': 'middle' }).textContent = '24 V'; el('text', { x: 890, y: 22, 'text-anchor': 'middle' }).textContent = '0 V';
 // manual path (y=60) and main path (y=130), OR branch (y=200)
 wire('rail', [[30, 60], [90, 60]]); wire('J', [[130, 60], [430, 60], [430, 130]]);
@@ -255,21 +305,95 @@ contact('k1nc', 470, 340, 'K1 aux (NC)', 'opposite of the coil', 'R', () => !run
 const lg = el('circle', { cx: 720, cy: 270, r: 16, class: 'lamp' }); el('text', { x: 760, y: 262, class: 'lbl' }).textContent = 'green: running';
 const lr = el('circle', { cx: 720, cy: 340, r: 16, class: 'lamp' }); el('text', { x: 760, y: 332, class: 'lbl' }).textContent = 'red: held off';
 
+// ---- power side: house board -> RCBO -> K1 -> pump control box -> pump ----
+const psvg = document.getElementById('power-svg');
+const pe = (tag, attrs) => el(tag, attrs, psvg);
+const pt = (x, y, t, cls, anchor = 'middle') => { const e = pe('text', { x, y, 'text-anchor': anchor }); if (cls) e.setAttribute('class', cls); e.textContent = t; return e; };
+const pwires = [], pblades = [];
+function pwire(node, pts) { const p = pe('polyline', { points: pts.map(q => q.join(',')).join(' '), class: 'wire' }); p._node = node; pwires.push(p); }
+function pole(x, y, node, closed) {
+  pe('circle', { cx: x, cy: y, r: 4, class: 'dot' }); pe('circle', { cx: x + 40, cy: y, r: 4, class: 'dot' });
+  const b = pe('line', { class: 'blade' }); Object.assign(b, { _closed: closed, _node: node, _x: x, _y: y }); pblades.push(b);
+}
+const L1 = 120, L2 = 170;
+// house board and supply
+pe('rect', { x: 20, y: 86, width: 100, height: 220, rx: 10, class: 'box' });
+pt(70, 76, 'House board'); pt(70, 200, 'main', 'lbl'); pt(70, 216, 'switch', 'lbl');
+pwire('P', [[120, L1], [200, L1]]); pwire('P', [[120, L2], [200, L2]]);
+pt(160, L1 - 8, 'Line 1', 'lbl'); pt(160, L2 - 8, 'Line 2', 'lbl');
+// RCBO: two poles that always move together
+pe('rect', { x: 186, y: 92, width: 68, height: 104, rx: 8, class: 'box dash' });
+pt(220, 80, 'RCBO'); pt(220, 212, '2-pole breaker', 'lbl');
+pole(200, L1, 'P', () => S.rcbo); pole(200, L2, 'P', () => S.rcbo);
+pe('line', { x1: 220, y1: L1 - 4, x2: 220, y2: L2 - 4, class: 'gang' });
+const tb = pe('rect', { x: 196, y: 224, width: 48, height: 22, rx: 6, class: 'tbtn' }); tb.onclick = () => { pressTest(); render(); };
+const tt = pt(220, 239, 'TEST'); tt.style.pointerEvents = 'none'; tt.style.fontSize = '11.5px';
+// after the breaker
+pwire('R', [[240, L1], [520, L1]]); pwire('R', [[240, L2], [520, L2]]);
+// branch: control fuse and transformer feed the 24 V rail of the control circuit
+pe('circle', { cx: 300, cy: L1, r: 4, class: 'dot' }); pe('circle', { cx: 330, cy: L2, r: 4, class: 'dot' });
+pwire('R', [[300, L1], [300, 250]]); pwire('R', [[330, L2], [330, 250]]);
+pe('rect', { x: 292, y: 250, width: 16, height: 26, rx: 3, class: 'fuse' }); pe('rect', { x: 322, y: 250, width: 16, height: 26, rx: 3, class: 'fuse' });
+pt(284, 268, 'fuse', 'lbl', 'end');
+pwire('R', [[300, 276], [300, 302]]); pwire('R', [[330, 276], [330, 302]]);
+const xp = pe('circle', { cx: 315, cy: 318, r: 20, class: 'xf' }), xs = pe('circle', { cx: 315, cy: 350, r: 20, class: 'xf' });
+pt(250, 330, 'transformer', 'lbl', 'end'); pt(250, 346, 'house power → 24 V', 'lbl', 'end');
+pwire('T', [[335, 352], [470, 352]]);
+pt(476, 348, 'to the 24 V rail of the', 'lbl', 'start'); pt(476, 364, 'control circuit above', 'lbl', 'start');
+// K1 main contacts
+pe('rect', { x: 506, y: 92, width: 68, height: 104, rx: 8, class: 'box dash' });
+pt(540, 80, 'K1'); pt(540, 212, 'main contacts', 'lbl');
+pole(520, L1, 'R', () => run); pole(520, L2, 'R', () => run);
+pe('line', { x1: 540, y1: L1 - 4, x2: 540, y2: L2 - 4, class: 'gang' });
+pwire('K', [[560, L1], [690, L1]]); pwire('K', [[560, L2], [690, L2]]);
+// dry-run relay measures the motor current on Line 1
+pe('circle', { cx: 625, cy: L1, r: 11, class: 'ct' });
+pt(625, 86, 'dry-run relay', 'lbl'); pt(625, 101, 'measures current', 'lbl');
+// pump control box, then down the well to the motor
+pe('rect', { x: 690, y: 92, width: 96, height: 104, rx: 8, class: 'box' });
+pt(738, 136, 'pump'); pt(738, 154, 'control box'); pt(738, 172, '(left as is)', 'lbl');
+pe('rect', { x: 800, y: 230, width: 80, height: 170, rx: 10, class: 'well' }); pt(796, 246, 'well', 'lbl', 'end');
+pwire('K', [[786, L1], [850, L1], [850, 304]]); pwire('K', [[786, L2], [830, L2], [830, 304]]);
+const motor = pe('circle', { cx: 840, cy: 330, r: 26, class: 'motor' }); pt(840, 336, 'M');
+pt(840, 378, 'pump', 'lbl');
+const leak = pe('polyline', { points: '866,322 884,334 870,342 890,356', class: 'leak' });
+const leakT = pt(892, 314, 'leak', 'lbl', 'end'); leakT.style.fill = 'var(--red)';
+// earth: bonded to every metal part, never switched
+pe('polyline', { points: '70,306 70,414 818,414 818,344', class: 'earth' });
+pe('polyline', { points: '738,414 738,196', class: 'earth' });
+pt(450, 406, 'earth (green-yellow): reaches every metal part, never switched or fused', 'lbl');
+
 let run = false;
 function render() {
-  const N = { rail: true };
-  N.A = S.sw === 'auto'; N.F = N.A && S.fill;
-  N.J = S.sw === 'manual' || (N.F && (S.rain || S.reserve));
+  const N = { rail: S.rcbo };
+  N.A = N.rail && S.sw === 'auto'; N.F = N.A && S.fill;
+  N.J = N.rail && (S.sw === 'manual' || (N.F && (S.rain || S.reserve)));
   N.D = N.J && S.drum; N.C = N.D && S.well; run = N.C;
-  N.G = run; N.R = !run;
+  N.G = run; N.R = N.rail && !run;
   wires.forEach(w => w.classList.toggle('live', !!N[w._node]));
-  blades.forEach(b => { const c = b._closed(), x = b._x, y = b._y;
+  const swing = list => list.forEach(b => { const c = b._closed(), x = b._x, y = b._y;
     b.setAttribute('x1', x); b.setAttribute('y1', y); b.setAttribute('x2', c ? x + 40 : x + 34); b.setAttribute('y2', c ? y : y - 16);
-    b.classList.toggle('live', c && !!N[b._node]); });
-  coil.classList.toggle('on', run); lg.setAttribute('class', 'lamp' + (run ? ' g' : '')); lr.setAttribute('class', 'lamp' + (run ? '' : ' r'));
-  ctrls.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b._get() === b._v));
+    b.classList.toggle('live', c && !!b._live(b._node)); });
+  blades.forEach(b => b._live = n => N[n]); swing(blades);
+  coil.classList.toggle('on', run); lg.setAttribute('class', 'lamp' + (run ? ' g' : '')); lr.setAttribute('class', 'lamp' + (N.R ? ' r' : ''));
+  // power side
+  const P = { P: true, R: S.rcbo, T: S.rcbo, K: run };
+  pwires.forEach(w => w.classList.toggle('live', !!P[w._node]));
+  pblades.forEach(b => b._live = n => P[n]); swing(pblades);
+  [xp, xs].forEach(c => c.classList.toggle('on', S.rcbo));
+  motor.classList.toggle('on', run);
+  leak.style.display = leakT.style.display = S.leak ? '' : 'none';
+  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b._get() === b._v));
+  let pwhy;
+  if (S.leak && !S.rcbo) pwhy = 'The breaker tripped. Current going out on the two lines no longer matched the current coming back, because some leaked to earth, which is exactly what it watches for. Both lines are cut, so the pump and the whole control circuit are dead. It will trip again if you switch it on before the fault is fixed.';
+  else if (S.tripped === 'test') pwhy = 'TEST pressed: the button leaks a little current on purpose, the breaker sees the mismatch and trips. That proves it works. Switch it back on. Do this once a month.';
+  else if (!S.rcbo) pwhy = 'Breaker off: both lines are cut, so the pump and the control circuit are dead. This is the state to be in before anyone opens the box or touches the pump.';
+  else if (run) pwhy = 'K1 is closed, so both lines reach the pump control box and the pump runs. The dry-run relay watches the current on Line 1. If it drops because the well is dry, its contact in the control circuit opens and K1 lets go.';
+  else pwhy = 'The breaker is on and the control circuit is powered (the red lamp is lit), but K1 is open, so the pump cable is dead. Set the selector or the tank float to start it.';
+  document.getElementById('pout').innerHTML = `<b class="${run ? 'on' : 'off'}">Pump ${run ? 'RUNNING' : 'OFF'}</b>: ${pwhy}`;
   let why;
-  if (S.sw === 'off') why = 'Selector on Off: neither path from the left rail is closed.';
+  if (!S.rcbo) why = 'The breaker is off, so the transformer has no power: the whole control circuit is dead and neither lamp lights.';
+  else if (S.sw === 'off') why = 'Selector on Off: neither path from the left rail is closed.';
   else if (!S.drum) why = 'The drum float is open, so the safety part of the chain is broken.';
   else if (!S.well) why = 'The dry-run relay has opened, so the safety part of the chain is broken.';
   else if (S.sw === 'manual') why = 'Manual bypasses the tank and weather contacts, but still needs the drum and well contacts.';
@@ -277,9 +401,9 @@ function render() {
   else if (!S.rain && !S.reserve) why = 'Both branches of the OR are open: it is raining and the tank is not very low.';
   else if (!S.rain) why = 'Raining, but the reserve branch is closed (tank very low), so current still gets through.';
   else why = 'Every contact on the Auto path is closed, so current reaches the coil.';
-  document.getElementById('out').innerHTML = `<b class="${run ? 'on' : 'off'}">K1 ${run ? 'energised: pump RUNS' : 'off: pump STOPPED'}</b> — ${why}`;
+  document.getElementById('out').innerHTML = `<b class="${run ? 'on' : 'off'}">K1 ${run ? 'energised: pump RUNS' : 'off: pump STOPPED'}</b>: ${why}`;
   const v = (b, n) => `<span class="${b ? 't' : 'f'}">${n}</span>`;
-  document.getElementById('expr').innerHTML = `pump = ((${v(S.sw === 'auto', 'AUTO')} && ${v(S.fill, 'FILL')} && (${v(S.rain, 'DRY')} || ${v(S.reserve, 'RESERVE')})) || ${v(S.sw === 'manual', 'MANUAL')}) && ${v(S.drum, 'DRUM_OK')} && ${v(S.well, 'WELL_OK')} = ${v(run, String(run))}`;
+  document.getElementById('expr').innerHTML = `pump = ${v(S.rcbo, 'POWER')} && ((${v(S.sw === 'auto', 'AUTO')} && ${v(S.fill, 'FILL')} && (${v(S.rain, 'DRY')} || ${v(S.reserve, 'RESERVE')})) || ${v(S.sw === 'manual', 'MANUAL')}) && ${v(S.drum, 'DRUM_OK')} && ${v(S.well, 'WELL_OK')} = ${v(run, String(run))}`;
 }
 render();
 </script>
