@@ -82,6 +82,10 @@
   .pwr .tg[aria-checked="true"] { border-color:#5fe08a; }
   .pwr .tg[aria-checked="true"] i { background:#2fae5a; }
   .pwr .tg[aria-checked="true"] i::after { left:16px; }
+  .srcline { display:flex; align-items:center; gap:6px; margin-top:6px; font-size:13px; color:var(--muted); }
+  .srcline i { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--c); }
+  .srcline b { display:inline !important; margin:0 !important; color:var(--text); }
+  #views button.nightbtn.on { border-color:#9fb4ff; color:#c9d5ff; background:#2a3256; }
   #pumpBadge { position:fixed; left:16px; top:128px; max-width:330px; margin:0; background:rgba(23,25,28,.9); border:1px solid var(--line); z-index:5; color:var(--text); }
   @media (max-width: 760px) {
     header { padding:6px 10px; }
@@ -113,6 +117,7 @@
 <div id="caption"><div class="h"><span class="n"></span><span class="t"></span><span class="x"><button id="play">Play</button><button id="prev">Back</button><button id="next">Next</button><button id="close">Close</button></span></div><div class="body"></div></div>
 <div id="hint">Drag to turn · scroll or pinch to zoom · right-drag to move · tap a label to learn more</div>
 <div id="loading"><span>Loading the 3D plan…</span></div>
+<script src="solar.js"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -140,6 +145,11 @@ const GROUPS = [
     { tag:'P', name:'Pump house', nodes:['Pump_Motor','Bladder_Tank'], d:'Our existing pump and pressure tank, now under a small roof. They draw clean water from the tank and push it to every tap. A cartridge filter here protects all the taps and the water heater.' },
     { tag:'K', name:'Drinking water at the kitchen sink', nodes:['K3_UV_Chamber'], d:'Under the kitchen sink, the water passes a fine filter, a carbon filter for taste and smell, then a UV lamp that kills germs. It feeds its own drinking-water tap. During a power cut the lamp is off, so boil water from that tap until power is back.' },
   ]},
+  { title: 'Power for the well pump', items: [
+    { tag:'SP', name:'Solar panels', nodes:['Solar_Panel'], d:'Panels on a frame in the yard turn sunlight into power for the well pump. Any sun the pump does not need charges the battery.' },
+    { tag:'I', name:'Hybrid inverter', nodes:['Hybrid_Inverter'], d:'Picks where the pump gets its power, all by itself: the sun first, then the battery, and the main line from the house only when the battery is empty. Its light shows which one is in use: yellow for the sun, green for the battery, red for the main line.' },
+    { tag:'B', name:'Battery', nodes:['Battery_Bank'], d:'Stores spare sun for the night and cloudy spells. The sun charges it, and the pump only goes back on the battery once the sun has filled it. The lights on the front show how full it is.' },
+  ]},
 ];
 const ITEMS = GROUPS.flatMap(g => g.items);
 
@@ -156,6 +166,7 @@ const STEPS = [
   { t:'Into the storage tank', nodes:['R8_','R9_','Tank_Bestank'], d:'Filtered water runs downhill into the storage tank. Its inlet pipe reaches down near the bottom, so incoming water does not stir up anything that has settled.' },
   { t:'Rain first, the well only tops up', nodes:['Tank_FloatSwitch','Tank_Overflow','Tank_Bestank'], d:'A float switch in the tank turns the well pump off when the tank is full. After a rain we use the free rainwater first, and the well only tops up what the rain does not cover. If the tank ever overfills, its own overflow sends the extra to the drain.' },
   { t:'The well pump runs itself', nodes:['Well_Control_','Well_Rain_Sensor','Drum_High_Float','Tank_FloatSwitch','Tank_Junction','Tank_Reserve','Control_Conduit'], d:'A control box at the well decides when the well pump runs. It starts the pump only when the tank is low and it is not raining. It stops the pump when the tank is full, when the sand filter is about to brim over, or when the well itself runs low. A small rain sensor at the gutter keeps the pump off while it rains, so the free rainwater fills the tank first. If the tank gets very low during a long drizzle, a second float lets the pump run anyway so we never run out. An Auto / Off / Manual switch lets us take over at any time.' },
+  { t:'Power from the sun', nodes:['Solar_','Hybrid_Inverter','Battery_Bank'], d:'Solar panels on a frame in the yard power the well pump. Under them, a hybrid inverter picks the power source by itself. The sun comes first, and any spare sun charges the battery. With no sun, the battery takes over, as long as the sun has filled it. When the battery runs empty, the inverter switches to the main line from the house, and back to the battery once the sun has filled it again. So the pump can always run, day and night.' },
   { t:'Pump house', nodes:['Pump_','Bladder_Tank','PumpHouse_','Suction_'], d:'Our existing pump and pressure tank sit beside the tank under a small roof. The tank feeds the pump by gravity, which is easy on the pump. The pump keeps pressure in the house pipes, and a cartridge filter here catches any fine sand that slipped through.' },
   { t:'Every tap in the house', nodes:['House_Supply','House_MainValve','To_Other_Taps'], d:'From the pump house, clean water goes into the house for showers, washing, laundry, toilets and cooking. This water is clean, but not yet treated for drinking.' },
   { t:'Drinking water at the kitchen sink', nodes:['K1_','K2_','K3_','K4_','Kitchen_Feed'], d:'At the kitchen sink a small line goes through a fine filter, then a carbon filter for taste and smell, then a UV lamp that kills germs, and out of its own drinking-water tap. In a power cut the lamp is off, so boil water from that tap until power returns.' },
@@ -166,6 +177,9 @@ let stepIx = -1, lit = [];
 function lampState() {
   if (window._pumpLamp) window._pumpLamp.material.emissive.setHex(pumpOn ? 0x22cc44 : 0x000000);
   if (window._faultLamp) window._faultLamp.material.emissive.setHex(pumpOn ? 0x000000 : 0xcc2222);
+  // Inverter light shows the power source; battery lights show how full it is.
+  if (window._invLamp) window._invLamp.material.emissive.set(POWER.COLORS[pwr.src]).multiplyScalar(pwr.src === 'none' ? 0 : 1);
+  (window._battBars || []).forEach((m, i) => m.material.emissive.setHex(i < BATT_BARS[S.batt] ? 0x2fd060 : 0x000000));
 }
 function light(objs) {
   lit.forEach(o => o.material.emissive && o.material.emissive.setHex(0x000000));
@@ -186,10 +200,12 @@ function showStep(i) {
 }
 function renderSim() {
   document.querySelectorAll('.sim .seg button').forEach(b => b.classList.toggle('on', JSON.stringify(S[b.dataset.k]) === b.dataset.v));
-  const html = `<b class="${pumpOn ? 'on' : 'off'}">Well pump: ${pumpOn ? 'RUNNING' : 'OFF'}</b><span>${pumpWhy}</span>
+  const src = `<span class="srcline"><i style="--c:${POWER.COLORS[pwr.src]}"></i>${pwr.src === 'none' ? '<b>No power for the pump</b>' : `${pumpOn ? 'Powered by' : 'Power ready from'}: <b>${POWER.NAMES[pwr.src]}</b>`}</span>`;
+  const html = `<b class="${pumpOn ? 'on' : 'off'}">Well pump: ${pumpOn ? 'RUNNING' : 'OFF'}</b><span>${pumpWhy}</span>${src}
     <span class="pwr"><button class="tg" role="switch" aria-checked="${pumpOn}" data-sw="${pumpOn ? 'off' : 'manual'}"><i></i>${pumpOn ? 'Pump on' : 'Pump off'}</button>${S.sw === 'auto' ? '' : '<button data-sw="auto">Back to Auto</button>'}</span>`;
   const out = document.querySelector('.sim .out'); if (out) out.innerHTML = html;
   const bd = document.getElementById('pumpBadge'); if (bd) bd.innerHTML = html;
+  const so = document.querySelector('.sim .sout'); if (so) so.innerHTML = `<b style="color:${POWER.COLORS[pwr.src]}">Pump power: ${POWER.NAMES[pwr.src]}</b><span>${pwr.why}</span>`;
 }
 function closeTour() { stopPlay(); if (tourRain) { setHeavy(false); tourRain = false; } document.body.classList.remove('touring'); document.getElementById('caption').style.display = 'none'; stepIx = -1; light([]); document.querySelectorAll('ol.steps li').forEach(li => li.classList.remove('on')); }
 document.getElementById('next').onclick = () => { stopPlay(); showStep(stepIx + 1); };
@@ -209,6 +225,7 @@ const VIEWS = [
   { name:'Well path', nodes:['Well_Apron','SpinDown','R6_Sand_Drum','Tank_Bestank'] },
   { name:'Pump house', nodes:['PumpHouse_Roof','Bladder_Tank','Tank_Bestank'] },
   { name:'Kitchen', nodes:['Kitchen_Counter','K1_','K3_'] },
+  { name:'Solar power', nodes:['Solar_Panel','Battery_Bank','Well_Control_Box'] },
 ];
 
 const app = document.getElementById('app');
@@ -271,7 +288,7 @@ function makeFlow(f, r, group) {
   const path = new THREE.CurvePath();
   for (let j = 1; j < f.p.length; j++) path.add(new THREE.LineCurve3(new THREE.Vector3(...f.p[j-1]), new THREE.Vector3(...f.p[j])));
   const len = path.getLength(), n = Math.max(2, Math.round(len / 0.2));
-  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: FLOW_C[f.k] }), n);
+  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: FLOW_C[f.k] ?? 0xffffff }), n);
   group.add(mesh); return { path, len, n, mesh, s: f.s, k: f.k, t: 0 };
 }
 // Overflow pipes only run in a heavy downpour, so they show only with "Heavy rain" on.
@@ -279,9 +296,10 @@ const OVERFLOWS = [{"k":"rain","s":0.7,"p":[[7.29,2.5,2.4],[7.378,2.5,2.4],[7.4,
 const flows = FLOWS.map((f, i) => makeFlow(f, FLOW_R[i], flowGroup)).concat(OVERFLOWS.map(f => makeFlow(f, 0.032, overflowGroup)));
 let heavy = false;
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), clock = new THREE.Clock();
+const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
 function stepFlows(dt) {
   flows.forEach(f => {
-    if (!f.mesh.visible || !f.mesh.parent.visible) return;
+    if (!shown(f.mesh)) return;
     const boost = heavy && (f.k === 'rain' || f.k === 'filter') ? 2 : 1;
     f.t = (f.t + dt * f.s * boost / f.len) % 1;
     for (let k = 0; k < f.n; k++) { f.path.getPointAt((f.t + k / f.n) % 1, _v); f.mesh.setMatrixAt(k, _m.makeTranslation(_v.x, _v.y, _v.z)); }
@@ -293,6 +311,27 @@ stepFlows(0);
   const set = on => { flowGroup.visible = on; b.classList.toggle('on', on); };
   set(!matchMedia('(prefers-reduced-motion: reduce)').matches);
   b.onclick = () => set(!flowGroup.visible); viewsEl.appendChild(b); }
+
+// Moving dots in the power cables: sun to the inverter, battery in and out, the main line from the house
+// (along the existing conduit to the control box, then on to the inverter), and the inverter's output to the control box.
+const PFLOWS = {
+  sun:   [[2.9,1.5,-1.1],[1.75,1.5,-1.1],[1.75,1.18,-0.8]],
+  charge:[[1.93,0.9,-0.72],[2.12,0.9,-0.72],[2.12,0.6,-0.72],[2.35,0.6,-0.72]],
+  grid:  [[8.05,1.2,3.05],[8.05,0.04,3.05],[8.05,0.04,3.45],[1.94,0.04,3.45],[1.94,0.04,2.35],[1.96,0.04,2.3],[1.96,0.04,-0.84],[1.75,0.04,-0.84],[1.75,0.72,-0.84]],
+  out:   [[1.8,0.72,-0.76],[1.8,0.04,-0.76],[2.04,0.04,-0.76],[2.04,0.04,2.3],[2.04,0.78,2.33]],
+};
+const powerGroup = new THREE.Group(); flowGroup.add(powerGroup);
+const pf = {};
+Object.entries(PFLOWS).forEach(([k, p]) => { pf[k] = makeFlow({ k, s:0.5, p }, 0.026, powerGroup); flows.push(pf[k]); });
+pf.discharge = makeFlow({ k:'discharge', s:0.5, p:[...PFLOWS.charge].reverse() }, 0.026, powerGroup); flows.push(pf.discharge);
+function showPower() {
+  const on = (k, v, c) => { pf[k].mesh.visible = v; if (c) pf[k].mesh.material.color.set(c); };
+  on('sun', pwr.charging || (pumpOn && pwr.src === 'sun'), POWER.COLORS.sun);
+  on('charge', pwr.charging, POWER.COLORS.sun);
+  on('discharge', pumpOn && pwr.src === 'batt', POWER.COLORS.batt);
+  on('grid', pumpOn && pwr.src === 'grid', POWER.COLORS.grid);
+  on('out', pumpOn && pwr.src !== 'none', POWER.COLORS[pwr.src]);
+}
 
 // Standing water: the storage tank about two-thirds full, a thin pool on the sand, the first-flush pipe full of dirty first rain.
 renderer.localClippingEnabled = true;
@@ -315,7 +354,7 @@ function waterMat(color, opacity, clipY) {
 // "Heavy rain": falling rain, a grey sky, faster flow, and the overflow pipes running.
 const rainDrops = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color:0xd8e6f2, transparent:true, opacity:0.55 }));
 rainDrops.visible = false; scene.add(rainDrops);
-let rainBox = null, skyDay = null, skyRain = null;
+let rainBox = null, skyDay = null, skyRain = null, skyNight = null;
 function skyTex(stops) { const c = document.createElement('canvas'); c.width = 2; c.height = 256; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256); stops.forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
@@ -336,10 +375,13 @@ function stepRain(dt) {
 // ---- Well pump control: the same rules the real control box uses ----
 // The switch position is shared with the wiring page while this browser tab stays open.
 const savedSw = () => { try { const v = sessionStorage.getItem('pumpSwitch'); return /^(auto|off|manual)$/.test(v) ? v : 'auto'; } catch { return 'auto'; } };
-const S = { sw:savedSw(), rain:false, heavy:false, tank:'half', drum:'ok', well:'ok' };
-let pumpOn = true, pumpWhy = '';
+// Sun, battery and main line come from solar.js, shared with the wiring page the same way.
+const S = { sw:savedSw(), rain:false, heavy:false, tank:'half', drum:'ok', well:'ok', ...POWER.load() };
+let pumpOn = true, pumpWhy = '', pwr = POWER.pick(S);
+const BATT_BARS = { empty:0, low:1, half:2, full:4 };
 const TANK_Y = { verylow:0.3, low:0.45, half:0.75, full:1.25 };
 function decide() {
+  if (pwr.src === 'none') return [false, 'There is no power at all: a power cut, no sun and an empty battery. The pump cannot run.'];
   if (S.sw === 'off') return [false, 'The switch is on Off, so the pump stays off.'];
   if (S.well === 'dry') return [false, 'The well is running low. The dry-run protector rests the pump and tries again later.'];
   if (S.drum === 'high') return [false, 'The sand filter is brimming. Its float stops the pump until the water drains through.'];
@@ -352,26 +394,31 @@ function decide() {
   return [true, 'The tank is low and it is dry, so the pump fills the tank from the well.'];
 }
 function applyState() {
-  [pumpOn, pumpWhy] = decide(); heavy = S.rain;
+  pwr = POWER.pick(S); [pumpOn, pumpWhy] = decide(); heavy = S.rain; showPower();
+  const night = S.sun === 'night';
   rainDrops.visible = S.rain; overflowGroup.visible = S.heavy || S.drum === 'high';
   flows.forEach(f => { if (f.k === 'raw') f.mesh.visible = pumpOn; });
-  scene.background = S.rain ? skyRain : skyDay; sun.intensity = S.rain ? 1.4 : 3.2; hemi.intensity = S.rain ? 1.7 : 1.5;
-  if (scene.fog) scene.fog.color.set(S.rain ? 0xaab3bd : 0xfde7c4);
+  scene.background = night ? skyNight : S.rain ? skyRain : skyDay; sun.intensity = night ? 0.3 : S.rain ? 1.4 : 3.2; hemi.intensity = night ? 1.4 : S.rain ? 1.7 : 1.5;
+  hemi.color.set(night ? 0x8fa6ff : 0xd6ecff);
+  if (scene.fog) scene.fog.color.set(night ? 0x4a5482 : S.rain ? 0xaab3bd : 0xfde7c4);
   if (window._tank) { const t = window._tank, y = TANK_Y[S.tank];
     t.body.material.clippingPlanes[0].constant = y; t.top.position.y = y;
     t.top.scale.y = Math.max(0.05, 2 * Math.sqrt(Math.max(0, t.r * t.r - (y - t.cy) ** 2)) / t.w0); }
-  heavyBtn.classList.toggle('on', S.heavy);
+  heavyBtn.classList.toggle('on', S.heavy); nightBtn.classList.toggle('on', night);
   lampState(); renderSim();
   try { sessionStorage.setItem('pumpSwitch', S.sw); } catch {}
+  POWER.save(S);
 }
 // The on/off switch in the pump status box turns the selector to Manual (on) or Off, like the real box.
 document.addEventListener('click', e => { const b = e.target.closest('.pwr button'); if (!b) return;
   S.sw = b.dataset.sw; document.querySelectorAll('.sim .scen button').forEach(x => x.classList.remove('on')); applyState(); });
 // Coming back with the Back button shows the old page from memory: pick up a switch change made on the wiring page.
-addEventListener('pageshow', e => { if (e.persisted && model) { S.sw = savedSw(); applyState(); } });
+addEventListener('pageshow', e => { if (e.persisted && model) { Object.assign(S, { sw:savedSw() }, POWER.load()); applyState(); } });
 function setHeavy(on) { S.rain = on; S.heavy = on; applyState(); }
 const heavyBtn = document.createElement('button'); heavyBtn.textContent = 'Heavy rain'; heavyBtn.className = 'flow rainbtn';
 heavyBtn.onclick = () => setHeavy(!S.heavy); viewsEl.appendChild(heavyBtn);
+const nightBtn = document.createElement('button'); nightBtn.textContent = 'Night'; nightBtn.className = 'flow rainbtn nightbtn';
+nightBtn.onclick = () => { S.sun = S.sun === 'night' ? 'day' : 'night'; applyState(); }; viewsEl.appendChild(nightBtn);
 const badge = document.createElement('div'); badge.id = 'pumpBadge'; document.body.appendChild(badge);
 
 const panel = document.getElementById('panel');
@@ -398,11 +445,11 @@ const panel = document.getElementById('panel');
     ['Heavy downpour', { sw:'auto', rain:true, heavy:true, tank:'half', drum:'ok', well:'ok' }],
     ['Switch on Off', { sw:'off', rain:false, heavy:false, tank:'low', drum:'ok', well:'ok' }],
   ];
-  const scen = sim.querySelector('.scen');
-  SCEN.forEach(([name, st]) => { const b = document.createElement('button'); b.textContent = name;
-    b.onclick = () => { Object.assign(S, st); applyState(); scen.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-      const objs = find(['Well_Control_Box', 'Tank_Bestank', 'R6_Sand_Drum']); if (objs.length) flyTo(boundsOf(objs), 0.85); };
-    scen.appendChild(b); });
+  const addScen = (el, list, focus) => list.forEach(([name, st]) => { const b = document.createElement('button'); b.textContent = name;
+    b.onclick = () => { Object.assign(S, st); applyState(); document.querySelectorAll('.sim .scen button').forEach(x => x.classList.toggle('on', x === b));
+      const objs = find(focus); if (objs.length) flyTo(boundsOf(objs), 0.85); };
+    el.appendChild(b); });
+  addScen(sim.querySelector('.scen'), SCEN, ['Well_Control_Box', 'Tank_Bestank', 'R6_Sand_Drum']);
   const CTL = [
     ['Weather', 'rain', [['Dry', false], ['Raining', true]]],
     ['Tank', 'tank', [['Very low', 'verylow'], ['Low', 'low'], ['Half', 'half'], ['Full', 'full']]],
@@ -410,16 +457,35 @@ const panel = document.getElementById('panel');
     ['Well', 'well', [['Has water', 'ok'], ['Running dry', 'dry']]],
     ['Switch', 'sw', [['Auto', 'auto'], ['Off', 'off'], ['Manual', 'manual']]],
   ];
-  const ctl = sim.querySelector('.ctl');
-  CTL.forEach(([label, key, opts]) => { const row = document.createElement('div'); row.className = 'row';
+  const addRows = (el, list) => list.forEach(([label, key, opts]) => { const row = document.createElement('div'); row.className = 'row';
     row.innerHTML = `<span>${label}</span>`; const seg = document.createElement('div'); seg.className = 'seg'; row.appendChild(seg);
     opts.forEach(([t, val]) => { const b = document.createElement('button'); b.textContent = t; b.dataset.k = key; b.dataset.v = JSON.stringify(val);
-      b.onclick = () => { S[key] = val; if (key === 'rain' && !val) S.heavy = false; scen.querySelectorAll('button').forEach(x => x.classList.remove('on')); applyState(); };
+      b.onclick = () => { S[key] = val; if (key === 'rain' && !val) S.heavy = false; document.querySelectorAll('.sim .scen button').forEach(x => x.classList.remove('on')); applyState(); };
       seg.appendChild(b); });
-    ctl.appendChild(row); });
+    el.appendChild(row); });
+  addRows(sim.querySelector('.ctl'), CTL);
+  // Solar power: same idea, for where the pump's power comes from. Each situation also asks for water, so the pump runs.
+  const hp = document.createElement('h2'); hp.textContent = 'Try the solar power'; panel.appendChild(hp);
+  const ps = document.createElement('div'); ps.className = 'sim'; panel.appendChild(ps);
+  ps.innerHTML = `<p>The hybrid inverter picks the pump's power by itself: the sun first, then the battery once the sun has filled it, and the main line from the house when the battery is empty. Tap a situation or set the sun, battery and main line yourself.</p>
+    <div class="scen"></div><div class="ctl"></div><div class="out sout"></div>`;
+  const RUN = { sw:'auto', rain:false, heavy:false, tank:'low', drum:'ok', well:'ok' };
+  addScen(ps.querySelector('.scen'), [
+    ['Sunny day', { ...RUN, sun:'day', batt:'half', grid:'on', onBatt:true }],
+    ['Night, battery full', { ...RUN, sun:'night', batt:'full', grid:'on' }],
+    ['Night, battery empty', { ...RUN, sun:'night', batt:'empty', grid:'on' }],
+    ['Next morning, battery refilling', { ...RUN, sun:'day', batt:'low', grid:'on', onBatt:false }],
+    ['Power cut at night', { ...RUN, sun:'night', batt:'half', grid:'off', onBatt:true }],
+    ['Power cut, battery empty', { ...RUN, sun:'night', batt:'empty', grid:'off' }],
+  ], ['Solar_Panel', 'Battery_Bank', 'Well_Control_Box']);
+  addRows(ps.querySelector('.ctl'), [
+    ['Sun', 'sun', [['Sun up', 'day'], ['Night', 'night']]],
+    ['Battery', 'batt', [['Empty', 'empty'], ['Low', 'low'], ['Half', 'half'], ['Full', 'full']]],
+    ['Main line', 'grid', [['On', 'on'], ['Power cut', 'off']]],
+  ]);
   const h2 = document.createElement('h2'); h2.textContent = 'Parts of the system'; panel.appendChild(h2); }
 const key = document.createElement('div'); key.className = 'key';
-key.innerHTML = '<span style="--c:#444">raw well water</span><span style="--c:#e8731a">rain, drains, overflow</span><span style="--c:#2a9a4f">clean water to the house</span><span class="dots">moving dots are the water: <i style="--c:#d9a75a"></i>raw well <i style="--c:#9ad8ff"></i>rain <i style="--c:#2fc4ff"></i>filtered <i style="--c:#fff"></i>drinking</span>';
+key.innerHTML = '<span style="--c:#444">raw well water</span><span style="--c:#e8731a">rain, drains, overflow</span><span style="--c:#2a9a4f">clean water to the house</span><span class="dots">moving dots are the water: <i style="--c:#d9a75a"></i>raw well <i style="--c:#9ad8ff"></i>rain <i style="--c:#2fc4ff"></i>filtered <i style="--c:#fff"></i>drinking</span><span class="dots">moving dots in the power cables: <i style="--c:#ffd23f"></i>sun <i style="--c:#5fe08a"></i>battery <i style="--c:#ff6b6b"></i>main line</span>';
 panel.appendChild(key);
 GROUPS.forEach(g => {
   const h = document.createElement('h2'); h.textContent = g.title; panel.appendChild(h);
@@ -435,9 +501,46 @@ function select(it) {
   it.btn.scrollIntoView({ block:'nearest', behavior:'smooth' });
 }
 
+// Solar power parts, drawn here in the same plain style as the CAD model: panels on a frame in the yard behind the
+// control box, the hybrid inverter and the battery in their shade, and a conduit on to the control box.
+function buildSolar() {
+  const g = new THREE.Group(); g.name = 'Solar_Power';
+  const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness:0.7, ...o });
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const add = (name, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.name = name; o.position.set(x, y, z); g.add(o); return o; };
+  const cable = (name, pts, color, r) => pts.slice(1).forEach((q, i) => { const a = new THREE.Vector3(...pts[i]), b = new THREE.Vector3(...q);
+    const o = add(name, new THREE.CylinderGeometry(r, r, a.distanceTo(b), 8), mat(color), ...a.clone().lerp(b, 0.5).toArray());
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.sub(a).normalize()); });
+  const steel = mat(0x9aa3ab, { metalness:0.4, roughness:0.5 });
+  add('Solar_Pad', box(1.9, 0.08, 0.65), mat(0xb9b4aa, { roughness:1 }), 2.2, 0.04, -0.85);
+  // Frame: short posts in front, tall ones behind, so the panels lean toward the morning sun.
+  [1.15, 3.25].forEach(x => { add('Solar_Frame', box(0.06, 1.35, 0.06), steel, x, 0.675, -0.7); add('Solar_Frame', box(0.06, 1.85, 0.06), steel, x, 0.925, -1.7); });
+  add('Solar_Frame', box(2.2, 0.05, 0.05), steel, 2.2, 1.335, -0.7); add('Solar_Frame', box(2.2, 0.05, 0.05), steel, 2.2, 1.835, -1.7);
+  const c = document.createElement('canvas'); c.width = 64; c.height = 112; const x2 = c.getContext('2d');
+  x2.fillStyle = '#1d3d73'; x2.fillRect(0, 0, 64, 112); x2.strokeStyle = '#7fa3d6'; x2.lineWidth = 1;
+  for (let i = 16; i < 64; i += 16) { x2.beginPath(); x2.moveTo(i, 0); x2.lineTo(i, 112); x2.stroke(); }
+  for (let i = 16; i < 112; i += 16) { x2.beginPath(); x2.moveTo(0, i); x2.lineTo(64, i); x2.stroke(); }
+  x2.strokeStyle = '#d5dbe1'; x2.lineWidth = 4; x2.strokeRect(0, 0, 64, 112);
+  const cells = new THREE.CanvasTexture(c); cells.colorSpace = THREE.SRGBColorSpace;
+  const pm = mat(0xffffff, { map:cells, roughness:0.35, metalness:0.2 });
+  [1.48, 2.2, 2.92].forEach(x => add('Solar_Panel', box(0.68, 0.04, 1.2), pm, x, 1.6, -1.2).rotation.x = Math.atan2(0.5, 1.09));
+  // Hybrid inverter on a board, with a small screen and a light that shows the power source.
+  add('Hybrid_Inverter_Post', box(0.06, 1.3, 0.06), steel, 1.75, 0.65, -0.95);
+  add('Hybrid_Inverter_Board', box(0.5, 0.75, 0.03), mat(0x8a6a48), 1.75, 0.95, -0.91);
+  add('Hybrid_Inverter', box(0.36, 0.46, 0.14), mat(0xeef0f2, { roughness:0.4 }), 1.75, 0.95, -0.82);
+  add('Hybrid_Inverter_Screen', box(0.2, 0.08, 0.01), mat(0x1d2a33), 1.75, 1.06, -0.745);
+  window._invLamp = add('Hybrid_Inverter_Lamp', new THREE.SphereGeometry(0.022, 12, 8), mat(0x333333), 1.75, 0.9, -0.745);
+  // Battery cabinet with four lights that show how full it is.
+  add('Battery_Bank', box(0.6, 0.68, 0.36), mat(0xd9dde1, { roughness:0.5 }), 2.65, 0.42, -0.85);
+  window._battBars = [0, 1, 2, 3].map(i => add('Battery_Bank_Level', box(0.07, 0.04, 0.012), mat(0x2a2d33), 2.515 + i * 0.09, 0.62, -0.667));
+  cable('Solar_Cable', PFLOWS.sun.slice(1), 0x222222, 0.012);
+  cable('Solar_Cable', PFLOWS.charge, 0x222222, 0.012);
+  cable('Solar_Conduit', [[1.75, 0.72, -0.8], [1.75, 0.015, -0.8], [2.0, 0.015, -0.8], [2.0, 0.015, 2.3]], 0x8c9399, 0.018);
+  return g;
+}
 const FADE = { House_Walls:0.18, Kitchen_Cabinet:0.15, Tank_Bestank:0.5, R6_Sand_Drum:0.18, R4_FirstFlush_Chamber:0.45, R6_Drum_Lid:0.3, R6_Layer:0.55, SpinDown_Filter:0.6 };
 new GLTFLoader().load('model.glb?v=2026120702', gltf => {
-  model = gltf.scene; scene.add(model);
+  model = gltf.scene; scene.add(model); model.add(buildSolar());
   // Well pump automation parts come from the CAD model; light up the run/fault lamps.
   model.traverse(o => { if (!o.isMesh) return; let n = o, nm = ''; while (n && !nm) { nm = n.name || ''; n = n.parent; }
     if (nm === 'Well_Control_Lamp') window._pumpLamp = o; if (nm === 'Well_Control_Fault_Lamp') window._faultLamp = o; });
@@ -452,7 +555,8 @@ new GLTFLoader().load('model.glb?v=2026120702', gltf => {
   box.setFromObject(model); size = box.getSize(new THREE.Vector3()).length();
   model.traverse(o => { if (!o.isMesh) return; let n = o, nm = ''; while (n && !nm) { nm = n.name || ''; n = n.parent; }
     if (!/^(House_|Ground|LabelPlate)/.test(nm)) sysBox.expandByObject(o); });
-  buildRain(box); applyState(); skyDay = window._skyDay; skyRain = skyTex([[0, '#6f7a86'], [1, '#c3cad2']]);
+  skyDay = window._skyDay; skyRain = skyTex([[0, '#6f7a86'], [1, '#c3cad2']]);
+  skyNight = skyTex([[0, '#16234a'], [0.6, '#2f4277'], [1, '#6b6a9a']]); buildRain(box); applyState();
   find(['House_Roof']).forEach(o => o.material.color.set(0xb5553f));
   camera.near = size / 2000; camera.far = size * 20; camera.updateProjectionMatrix();
   const c = box.getCenter(new THREE.Vector3());
