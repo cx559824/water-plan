@@ -75,6 +75,13 @@
   .sim .out, #pumpBadge { margin-top:10px; padding:9px 11px; border-radius:9px; background:#262a30; font-size:13.5px; }
   .sim .out b, #pumpBadge b { display:block; margin-bottom:3px; }
   b.on { color:#5fe08a; } b.off { color:#ff7a6b; }
+  .pwr { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .pwr button { font:inherit; font-size:13px; color:var(--text); background:#2c3036; border:1px solid var(--line); border-radius:999px; padding:4px 12px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; }
+  .pwr .tg i { position:relative; width:30px; height:16px; border-radius:8px; background:#555b63; transition:background .2s; }
+  .pwr .tg i::after { content:""; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:#e9e6df; transition:left .2s; }
+  .pwr .tg[aria-checked="true"] { border-color:#5fe08a; }
+  .pwr .tg[aria-checked="true"] i { background:#2fae5a; }
+  .pwr .tg[aria-checked="true"] i::after { left:16px; }
   #pumpBadge { position:fixed; left:16px; top:128px; max-width:330px; margin:0; background:rgba(23,25,28,.9); border:1px solid var(--line); z-index:5; color:var(--text); }
   @media (max-width: 760px) {
     header { padding:6px 10px; }
@@ -179,7 +186,8 @@ function showStep(i) {
 }
 function renderSim() {
   document.querySelectorAll('.sim .seg button').forEach(b => b.classList.toggle('on', JSON.stringify(S[b.dataset.k]) === b.dataset.v));
-  const html = `<b class="${pumpOn ? 'on' : 'off'}">Well pump: ${pumpOn ? 'RUNNING' : 'OFF'}</b><span>${pumpWhy}</span>`;
+  const html = `<b class="${pumpOn ? 'on' : 'off'}">Well pump: ${pumpOn ? 'RUNNING' : 'OFF'}</b><span>${pumpWhy}</span>
+    <span class="pwr"><button class="tg" role="switch" aria-checked="${pumpOn}" data-sw="${pumpOn ? 'off' : 'manual'}"><i></i>${pumpOn ? 'Pump on' : 'Pump off'}</button>${S.sw === 'auto' ? '' : '<button data-sw="auto">Back to Auto</button>'}</span>`;
   const out = document.querySelector('.sim .out'); if (out) out.innerHTML = html;
   const bd = document.getElementById('pumpBadge'); if (bd) bd.innerHTML = html;
 }
@@ -326,7 +334,9 @@ function stepRain(dt) {
   a.needsUpdate = true;
 }
 // ---- Well pump control: the same rules the real control box uses ----
-const S = { sw:'auto', rain:false, heavy:false, tank:'half', drum:'ok', well:'ok' };
+// The switch position is shared with the wiring page while this browser tab stays open.
+const savedSw = () => { try { const v = sessionStorage.getItem('pumpSwitch'); return /^(auto|off|manual)$/.test(v) ? v : 'auto'; } catch { return 'auto'; } };
+const S = { sw:savedSw(), rain:false, heavy:false, tank:'half', drum:'ok', well:'ok' };
 let pumpOn = true, pumpWhy = '';
 const TANK_Y = { verylow:0.3, low:0.45, half:0.75, full:1.25 };
 function decide() {
@@ -352,7 +362,13 @@ function applyState() {
     t.top.scale.y = Math.max(0.05, 2 * Math.sqrt(Math.max(0, t.r * t.r - (y - t.cy) ** 2)) / t.w0); }
   heavyBtn.classList.toggle('on', S.heavy);
   lampState(); renderSim();
+  try { sessionStorage.setItem('pumpSwitch', S.sw); } catch {}
 }
+// The on/off switch in the pump status box turns the selector to Manual (on) or Off, like the real box.
+document.addEventListener('click', e => { const b = e.target.closest('.pwr button'); if (!b) return;
+  S.sw = b.dataset.sw; document.querySelectorAll('.sim .scen button').forEach(x => x.classList.remove('on')); applyState(); });
+// Coming back with the Back button shows the old page from memory: pick up a switch change made on the wiring page.
+addEventListener('pageshow', e => { if (e.persisted && model) { S.sw = savedSw(); applyState(); } });
 function setHeavy(on) { S.rain = on; S.heavy = on; applyState(); }
 const heavyBtn = document.createElement('button'); heavyBtn.textContent = 'Heavy rain'; heavyBtn.className = 'flow rainbtn';
 heavyBtn.onclick = () => setHeavy(!S.heavy); viewsEl.appendChild(heavyBtn);

@@ -235,7 +235,9 @@ pumpRuns = (LOW_FLOAT_LOW <span class="k">||</span> K1_AUX_CLOSED) <span class="
 </div>
 
 <script>
-const S = { sw:'auto', fill:true, rain:true, reserve:false, drum:true, well:true, rcbo:true, leak:false, tripped:'' };
+// The selector position is shared with the 3D page's pump switch while this browser tab stays open.
+const savedSw = () => { try { const v = sessionStorage.getItem('pumpSwitch'); return /^(auto|off|manual)$/.test(v) ? v : 'auto'; } catch { return 'auto'; } };
+const S = { sw:savedSw(), fill:true, rain:true, reserve:false, drum:true, well:true, rcbo:true, leak:false, tripped:'' };
 const LABELS = {
   fill: ['Tank fill float', 'Tank low (closed)', 'Tank full (open)'],
   rain: ['Rain sensor', 'Dry (closed)', 'Wet (open)'],
@@ -365,6 +367,7 @@ pt(450, 406, 'earth (green-yellow): reaches every metal part, never switched or 
 
 let run = false;
 function render() {
+  try { sessionStorage.setItem('pumpSwitch', S.sw); } catch {}
   const N = { rail: S.rcbo };
   N.A = N.rail && S.sw === 'auto'; N.F = N.A && S.fill;
   N.J = N.rail && (S.sw === 'manual' || (N.F && (S.rain || S.reserve)));
@@ -406,6 +409,8 @@ function render() {
   document.getElementById('expr').innerHTML = `pump = ${v(S.rcbo, 'POWER')} && ((${v(S.sw === 'auto', 'AUTO')} && ${v(S.fill, 'FILL')} && (${v(S.rain, 'DRY')} || ${v(S.reserve, 'RESERVE')})) || ${v(S.sw === 'manual', 'MANUAL')}) && ${v(S.drum, 'DRUM_OK')} && ${v(S.well, 'WELL_OK')} = ${v(run, String(run))}`;
 }
 render();
+// Coming back with the Back button shows the old page from memory: pick up a switch change made on the 3D page.
+addEventListener('pageshow', e => { if (e.persisted) { S.sw = savedSw(); render(); } });
 </script>
 </body>
 </html>
