@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar Power for the Whole House</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Our whole-house hybrid solar plan: sun, battery and main line, how it switches by itself, how big it should be, and what the electrician must check.">
+<meta property="og:title" content="Solar power for the whole house">
+<meta property="og:description" content="Sun, battery and main line together, switching by themselves. Try a power cut and see what stays on.">
+<meta property="og:image" content="https://cx559824.github.io/water-plan/og.jpg">
+<link rel="stylesheet" href="page.css?v=20270102">
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="back" href="./">← Back to the 3D plan</a>
+    <a class="back" href="wiring.html">Pump wiring →</a>
+  </div>
+  <h1>Solar power for the whole house</h1>
+  <p class="lede">The house stays connected to the main line, makes its own power from the sun, and keeps some in a battery. It switches between the three by itself. When there is no stored energy left, the main line takes over. When the main line is cut, the sun and the battery keep the important things running.</p>
+  <ul class="toc">
+    <li><a href="#idea">The idea</a></li>
+    <li><a href="#sim">Try it</a></li>
+    <li><a href="#rules">Every case</a></li>
+    <li><a href="#size">How big</a></li>
+    <li><a href="#parts">Each part</a></li>
+    <li><a href="#protect">Protection</a></li>
+    <li><a href="#bypass">Bypass switch</a></li>
+    <li><a href="#here">Rules here</a></li>
+    <li><a href="#build">Build and test</a></li>
+  </ul>
+
+  <div class="warn"><b>Safety first.</b> This is a plan to talk over, not a wiring instruction. House power, solar panels and batteries can each kill, and the panels and battery stay live even when the main line is off. A Professional Electrical Engineer (PEE) must design and sign the final plan, and a licensed electrician must build it. Every size on this page is an estimate until they confirm it.</div>
+
+  <h2 id="idea">The idea: two panels</h2>
+  <p>"Hybrid" means all three sources work together through one box, the hybrid inverter. The house wiring is split into two panels, because a battery that tries to run everything runs out quickly.</p>
+  <div class="cards">
+    <div class="card"><h4>Backed-up panel</h4><div class="dev">Stays on in a power cut</div><p>Lights, fridge, fans, Wi-Fi, TV, the deep well pump, the pressure pump and the UV lamp for drinking water. Fed by the inverter: sun first, then battery, then main line.</p></div>
+    <div class="card"><h4>Main panel</h4><div class="dev">Goes off in a power cut</div><p>The big, heavy users: aircon, shower heater, rice cooker and kettle, washing machine, iron. Fed by the main line, helped by spare sun on good days.</p></div>
+  </div>
+  <p>Nobody has to flip anything when the source changes. The one switch for people is the bypass, used when the inverter itself needs service.</p>
+
+  <h2 id="sim">Try it</h2>
+  <p>Tap a situation, or set the sun, battery, main line and bypass yourself. The moving coloured lines show where power is going: yellow from the sun, green from the battery, red from the main line.</p>
+  <div class="sim">
+    <div class="scen" id="scen"></div>
+    <div class="ctrls" id="ctrls"></div>
+    <div class="scroll"><svg class="ladder" id="house" viewBox="0 36 960 464" role="img" aria-label="Diagram of the whole-house system: main line through the meter to the main panel, solar panels and battery into the hybrid inverter, then the bypass switch and the backed-up panel"></svg></div><p class="hintline mob">Swipe the diagram sideways to see all of it.</p>
+    <div aria-live="polite"><div class="stat" id="stat"></div><div class="out" id="out"></div></div>
+    <p class="hintline">A grey line only means no power is flowing there now. It can still be live, so never touch it. These settings are shared with the 3D plan and the pump wiring page.</p>
+  </div>
+
+  <h2 id="rules">Every case, and what happens</h2>
+  <p>The inverter's order is fixed: the sun, then the battery, then the main line. Once the battery has run empty, the inverter waits until the sun has filled it again before leaning on it, so it does not flick back and forth all evening. In a power cut it uses whatever is there.</p>
+  <div class="tbl"><table id="cases"><tr><th>Situation</th><th>Backed-up panel</th><th>Main panel</th><th>Battery</th><th>What we do</th></tr></table></div>
+  <p><b>Why does the main panel go dark even on a sunny day?</b> In a power cut the inverter must cut itself off from the street at once, so it never sends power into lines that repair crews are touching. The switch to backup takes a fraction of a second: lights may blink, and a desktop computer may restart.</p>
+  <p><b>A good setting to ask for:</b> let the inverter treat the battery as "empty" a little early while the main line is on, for example with about a third still inside. That reserve is kept for power cuts, so a cut late at night never finds a truly empty battery. Before a typhoon, set the inverter to fill the battery from the main line too.</p>
+
+  <h2 id="size">How big should it be?</h2>
+  <p>These are <b>worked estimates, not a quote or a design</b>. The list below is our guess at a typical family house in the province with one aircon, plus the two pumps. Change any number and the answers follow. The best check is a year of electric bills and the label on each appliance.</p>
+  <div class="sim sizing">
+    <h3 style="margin-top:0">What the house uses in a day</h3>
+    <div class="tbl"><table id="loads"></table></div>
+    <h3>What we assumed</h3>
+    <div class="assume" id="assume"></div>
+    <button class="plain" id="reset">Put our numbers back</button>
+    <h3>The maths</h3>
+    <ol class="maths" id="maths"></ol>
+    <div class="stat" id="answer"></div>
+  </div>
+  <p class="hintline">About the sun figure: NASA's long-term average for this part of Quezon is about 4.6 hours of full sun a day over the year, and about 3.3 in December, the darkest month. As a cross-check, MERALCO's own formula for ground-mounted panels works out to about 3.4 units (kWh) a day for each kilowatt of panels, nearly the same as ours.</p>
+
+  <h2 id="parts">Each part, explained</h2>
+  <div class="cards">
+    <div class="card"><h4>Solar panels</h4><div class="dev">Make the power</div><p>Eight panels in two rows on a strong frame in the yard, facing south with a gentle tilt, clear of shade. In the yard they are easy to rinse, and the roof stays clean for catching rain.</p></div>
+    <div class="card"><h4>Hybrid inverter</h4><div class="dev">The automatic switch</div><p>Turns sun and battery power into house power, charges the battery, and picks the source. Its built-in transfer switch moves the backed-up panel between inverter and main line by itself. It must be a grid-tied hybrid type with a backup output, 230 V and 60 Hz.</p></div>
+    <div class="card"><h4>Battery bank</h4><div class="dev">Stored sun</div><p>Two lithium iron phosphate (LiFePO4) modules, a long-lasting and steadier kind, with their own protection electronics. They sit in a ventilated cabinet, raised off the floor against floods, in the shade and away from bedrooms.</p></div>
+    <div class="card"><h4>Main line and meter</h4><div class="dev">The safety net</div><p>The normal MERALCO connection stays. With net metering, a two-way meter counts what comes in and what we send out.</p></div>
+    <div class="card"><h4>Main panel</h4><div class="dev">Everything that can wait</div><p>The house board we already have, with the heavy appliances on it and one breaker that feeds the inverter.</p></div>
+    <div class="card"><h4>Backed-up panel</h4><div class="dev">Everything that must stay on</div><p>A second, smaller board fed by the inverter. Each circuit gets its own breaker. The well pump's control box takes its power from here.</p></div>
+    <div class="card"><h4>Bypass switch</h4><div class="dev">For service only</div><p>A three-position switch: Inverter, Off, Main line. It can never join the two, so the inverter can be taken out without leaving the house dark.</p></div>
+    <div class="card"><h4>Monitoring</h4><div class="dev">Know before it matters</div><p>The inverter's app shows sun, battery and use on a phone. Turn on alerts for "main line lost", "battery low" and "fault". The Wi-Fi router is on the backed-up panel, so it keeps reporting if the internet itself is up.</p></div>
+  </div>
+
+  <h2 id="protect">Protection</h2>
+  <div class="tbl"><table>
+    <tr><th>Where</th><th>What goes there</th><th>Why</th></tr>
+    <tr><td>Solar panels to inverter</td><td>DC off switch (isolator), DC breaker or fuses, DC surge protector</td><td>Eight panels in one line make roughly 400 volts DC whenever there is light. Ordinary house breakers cannot safely break DC, so these parts must be DC-rated.</td></tr>
+    <tr><td>Battery to inverter</td><td>DC breaker or fuse close to the battery, rated for its very large short-circuit current</td><td>A shorted battery can start a fire in seconds.</td></tr>
+    <tr><td>Main line in</td><td>Main breaker and AC surge protector</td><td>Lightning and the jolt when power returns are common killers of inverters.</td></tr>
+    <tr><td>Main panel to inverter, and inverter to backed-up panel</td><td>Breakers that cut both wires, and an off switch on each side</td><td>In many homes here both wires are live, so cutting one is not enough.</td></tr>
+    <tr><td>Pumps, UV lamp, outlets and wet areas</td><td>Breakers that also trip on a leak to earth (RCBO), tested monthly</td><td>They protect people, not only wires.</td></tr>
+    <tr><td>Every metal part: panel frame, inverter, battery cabinet, both boards</td><td>Earth wire, all tied together to one earthing system</td><td>A fault goes to earth and trips the breaker instead of going through someone.</td></tr>
+    <tr><td>On the boards and by the meter</td><td>Labels: "Solar and battery: two sources", where each off switch is, and a one-page drawing</td><td>Firefighters and electricians must know the house can be live with the main line off.</td></tr>
+  </table></div>
+  <p><b>One question the engineer must settle:</b> how the inverter's output is earthed while the house runs on the battery. If this is wrong, the leak breakers may not trip during a power cut. It matters more here because many MERALCO connections bring two live wires and no neutral, while many inverters expect one live and one neutral. Have them test a leak trip in backup mode before the job is paid.</p>
+
+  <h2 id="bypass">Using the bypass switch</h2>
+  <ol class="steps">
+    <li><b class="t">To take the inverter out</b>Switch off the pumps. Turn the bypass switch through Off to Main line. Then switch off the inverter, its main-line breaker, the solar off switch and the battery breaker, in the order on the installer's card.</li>
+    <li><b class="t">While it is out</b>Everything runs on the main line as an ordinary house would. There is no backup, so do not leave it like this.</li>
+    <li><b class="t">To put it back</b>Switch everything on in the reverse order, wait until the inverter shows no faults, then turn the bypass switch through Off to Inverter.</li>
+  </ol>
+  <p>If the inverter ever breaks down, the backed-up panel goes dark while the main panel stays on. That is the sign to use this switch. Never plug a generator into an outlet: it can kill someone on the street and wreck the inverter.</p>
+
+  <h2 id="here">Rules and conditions here in Sariaya</h2>
+  <div class="tbl"><table>
+    <tr><th>Topic</th><th>What we found</th></tr>
+    <tr><td>Who supplies us</td><td><b>MERALCO, not QUEZELCO I.</b> Sariaya is named in MERALCO's franchise law (RA 9209), and MERALCO's outage notices list the Manggalang barangays. Check the name on our bill to be sure.</td></tr>
+    <tr><td>Option A: send extra power out (net metering)</td><td>Open to systems up to 100 kW, so ours fits easily. We apply to MERALCO before building. Extra power earns credit on the bill at the lower generation rate, not the full price we pay. Credits carry over and are not paid in cash. It needs an electrical permit and final inspection certificate from the municipality, and a certificate from the Energy Regulatory Commission.</td></tr>
+    <tr><td>Option B: never send power out (zero export)</td><td>The inverter is set to hold back extra power. No net-metering application, but we must still notify MERALCO, get the municipal permit and have working anti-export controls. We can start this way and apply for net metering later.</td></tr>
+    <tr><td>Batteries</td><td>MERALCO allows a battery with net metering, but not automatically: the application must describe the battery and the transfer switch.</td></tr>
+    <tr><td>House power</td><td>230 volts, 60 Hz. Many imported inverters come set for 50 Hz, so check the setting and the label.</td></tr>
+    <tr><td>Typhoons</td><td>The frame, footings and panel clamps must be designed for the site's wind speed in the national building code (NSCP 2015). For houses its map runs from about 240 to 320 km/h across the country; the engineer reads the exact figure for our lot. Use stainless bolts, concrete footings and clamps rated for uplift, and check the bolts every year before the season.</td></tr>
+    <tr><td>Salt, heat and floods</td><td>Keep the inverter and battery shaded, ventilated and above the highest flood mark we remember.</td></tr>
+    <tr><td>Who signs</td><td>A Professional Electrical Engineer signs and seals the plan under the Philippine Electrical Code. A licensed electrician does the work. The municipality inspects it.</td></tr>
+  </table></div>
+  <p class="hintline">Checked January 2027. Rules change, so ask MERALCO before buying anything: customercare@meralco.com.ph or hotline (02) 16211. Sources:
+    <a href="https://lawphil.net/statutes/repacts/ra2003/ra_9209_2003.html">RA 9209, MERALCO franchise</a>,
+    <a href="https://www.meralco.com.ph/residential/electric-service/solar-net-metering">MERALCO net metering and its questions page</a>,
+    <a href="https://www.meralco.com.ph/residential/energy-solutions/solar-and-renewables/non-exporting-der-programs">MERALCO zero-export systems</a>,
+    <a href="https://tribune.net.ph/2025/09/02/erc-amends-net-metering-for-wider-use">2025 change that lets credits carry over</a>,
+    <a href="https://power.larc.nasa.gov/">NASA POWER sun data, 2001 to 2025</a>,
+    <a href="https://aedoconstruction.com/blog/nscp-wind-load-lookup-philippines/">guide to the NSCP wind maps</a>.</p>
+
+  <h2 id="build">Build and test, in order</h2>
+  <ol class="steps">
+    <li><b class="t">Collect the facts</b>A year of electric bills, a photo of every appliance and pump label, a photo of the house board, and the lot's flood history.</li>
+    <li><b class="t">Engineer's design</b>The PEE confirms the sizes, draws the one-line plan, chooses breakers and cables, settles the earthing, and checks that the two pumps can start on battery. A soft starter for the well pump may allow a smaller inverter.</li>
+    <li><b class="t">Ask at least three installers for written quotes</b>Same drawing for all, so the prices can be compared. Ask about warranty service after typhoons.</li>
+    <li><b class="t">Permits and MERALCO</b>Electrical permit first. Choose net metering or zero export before any equipment is bought.</li>
+    <li><b class="t">Split the house wiring</b>Move the important circuits to the new backed-up panel. This step is useful even before the solar arrives.</li>
+    <li><b class="t">Frame, panels, inverter, battery, bypass</b>Put the electrical parts on the outside wall by the house board, under a small roof, with the battery raised.</li>
+    <li><b class="t">Test every case with the installer watching</b>Switch off the main breaker by day and by night. Start both pumps on battery. Run the battery down and see the main line take over. Try the bypass both ways. Press every TEST button, including once in backup mode.</li>
+    <li><b class="t">Look after it</b>Rinse the panels when dusty, glance at the app weekly, press TEST monthly, and have the connections and bolts checked yearly.</li>
+  </ol>
+  <p class="hintline">This page explains the plan; it is not a substitute for a Professional Electrical Engineer, a licensed electrician or the manuals of the actual parts.</p>
+</div>
+
+<script src="solar.js?v=20270102"></script>
+<script>
+const $ = id => document.getElementById(id);
+const S = POWER.load();
+const KEYS = ['sun', 'batt', 'grid', 'bypass'];
+// --- controls ---
+POWER_CASES.forEach(([name, st]) => { const b = document.createElement('button'); b.textContent = name; b._st = st;
+  b.onclick = () => { Object.assign(S, st); render(); }; $('scen').appendChild(b); });
+[['Sun', 'sun', [['Sun up', 'day'], ['Night', 'night']]],
+ ['Battery', 'batt', [['Empty', 'empty'], ['Low', 'low'], ['Half', 'half'], ['Full', 'full']]],
+ ['Main line', 'grid', [['On', 'on'], ['Power cut', 'off']]],
+ ['Bypass switch', 'bypass', [['Inverter', false], ['Main line', true]]]].forEach(([label, k, opts]) => {
+  const d = document.createElement('div'); d.className = 'ctrl'; d.innerHTML = `<span>${label}</span><div class="seg" role="group" aria-label="${label}"></div>`;
+  opts.forEach(([t, v]) => { const b = document.createElement('button'); b.textContent = t; b._k = k; b._v = v; b.onclick = () => { S[k] = v; render(); }; d.lastChild.appendChild(b); });
+  $('ctrls').appendChild(d); });
+
+// --- diagram ---
+const svg = $('house'), NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.appendChild(e); return e; };
+const txt = (x, y, t, cls = '', anchor = 'middle') => el('text', { x, y, 'text-anchor': anchor, class: cls }, t);
+const box = (x, y, w, h, cls = 'box') => el('rect', { x, y, width: w, height: h, rx: 8, class: cls });
+const wires = {};
+const wire = (k, pts) => (wires[k] ??= []).push(el('polyline', { points: pts.map(p => p.join(',')).join(' '), class: 'wire' }));
+// main line -> meter -> main breaker -> main panel
+box(20, 55, 110, 80); txt(75, 90, 'Main line'); txt(75, 108, 'from the street', 'lbl'); const cutT = txt(75, 126, 'POWER CUT', 'lbl'); cutT.style.fill = 'var(--red)';
+wire('street', [[130, 95], [177, 95]]); el('circle', { cx: 205, cy: 95, r: 28, class: 'box' }); txt(205, 99, 'Meter'); const meterT = txt(205, 145, '', 'lbl');
+wire('street', [[233, 95], [285, 95]]); box(285, 65, 110, 60, 'box dash'); txt(340, 92, 'Main breaker'); txt(340, 110, 'surge protector', 'lbl');
+wire('street', [[395, 95], [455, 95]]); const mainB = box(455, 55, 140, 80); txt(525, 90, 'Main panel'); const mainT = txt(525, 110, '', 'lbl');
+txt(612, 80, 'Aircon, shower heater,', 'lbl', 'start'); txt(612, 98, 'rice cooker, kettle,', 'lbl', 'start'); txt(612, 116, 'washing machine, iron', 'lbl', 'start');
+// sun and battery into the inverter
+txt(75, 222, 'Solar panels');
+const pvs = [0, 1, 2, 3, 4, 5, 6, 7].map(i => el('rect', { x: 20 + (i % 4) * 28, y: 232 + (i >> 2) * 36, width: 25, height: 33, rx: 2, class: 'pv' }));
+wire('pv', [[130, 268], [175, 268]]); box(175, 240, 95, 56, 'box dash'); txt(222, 264, 'DC off switch'); txt(222, 282, 'fuse, surge', 'lbl'); wire('pv', [[270, 268], [315, 268]]);
+txt(75, 334, 'Battery bank'); box(20, 344, 110, 66);
+const bars = [0, 1, 2, 3].map(i => el('rect', { x: 32 + i * 22, y: 354, width: 17, height: 24, rx: 3, class: 'bar' })); const battT = txt(75, 398, '', 'lbl');
+wire('batt', [[130, 377], [175, 377]]); box(175, 349, 95, 56, 'box dash'); txt(222, 373, 'DC breaker'); txt(222, 391, 'or fuse', 'lbl'); wire('batt', [[270, 377], [295, 377], [295, 345], [315, 345]]);
+const invB = box(315, 240, 140, 135); txt(385, 280, 'Hybrid'); txt(385, 298, 'inverter'); const invT = txt(385, 326, '', 'lbl'); const invT2 = txt(385, 344, 'picks by itself', 'lbl');
+// main panel feeds the inverter, or spare sun goes back up
+wire('tie', [[485, 135], [485, 190], [385, 190], [385, 240]]); txt(396, 182, 'breaker', 'lbl', 'start');
+// bypass switch
+box(530, 240, 120, 135, 'box dash'); txt(590, 395, 'Bypass switch'); txt(590, 413, 'turned by hand', 'lbl');
+wire('byp', [[565, 135], [565, 278]]); wire('inv', [[455, 340], [565, 340]]);
+txt(576, 272, 'main line', 'lbl', 'start'); txt(576, 360, 'inverter', 'lbl', 'start');
+[[565, 282], [565, 340], [625, 311]].forEach(([cx, cy]) => el('circle', { cx, cy, r: 5, class: 'dot' }));
+const blade = el('line', { x1: 625, y1: 311, x2: 565, y2: 340, class: 'blade' });
+const hit = el('rect', { x: 530, y: 240, width: 120, height: 135, class: 'hit' }); hit.onclick = () => { S.bypass = !S.bypass; render(); };
+wire('out', [[625, 311], [715, 311]]);
+const backB = box(715, 266, 150, 90); txt(790, 304, 'Backed-up panel'); const backT = txt(790, 326, '', 'lbl');
+txt(715, 378, 'Lights, fridge, fans, Wi-Fi, TV,', 'lbl', 'start'); txt(715, 396, 'deep well pump, pressure pump,', 'lbl', 'start'); txt(715, 414, 'UV lamp for drinking water', 'lbl', 'start');
+// monitoring and earth
+box(325, 395, 120, 36, 'box dash'); txt(385, 418, 'phone app', 'lbl'); el('line', { x1: 385, y1: 375, x2: 385, y2: 395, class: 'gang' });
+['M75 410V455', 'M460 375V455', 'M715 348H695V455', 'M75 455H695', 'M300 455V468'].forEach((d, i) => el('path', { d: i === 1 ? 'M455 368H470V455' : d, class: 'earth' }));
+txt(300, 486, 'earth (green-yellow): every metal part and both panels, tied to one earthing system', 'lbl', 'middle').setAttribute('x', 400);
+
+function render() {
+  const r = POWER.pick(S), C = POWER.COLORS, N = POWER.NAMES, day = S.sun === 'day', on = S.grid === 'on'; POWER.save(S);
+  // [colour or '' for idle, runs against the drawn direction]
+  const flow = { street: [on ? C[r.main] : '', r.exporting], tie: [S.bypass ? '' : r.exporting ? C.sun : r.src === 'grid' ? C.grid : '', r.exporting],
+    pv: [r.charging || r.src === 'sun' ? C.sun : ''], batt: [r.charging ? C.sun : r.src === 'batt' ? C.batt : '', r.charging],
+    byp: [S.bypass && on ? C.grid : ''], inv: [!S.bypass && r.src !== 'none' ? C[r.src] : ''], out: [r.src !== 'none' ? C[r.src] : ''] };
+  for (const k in wires) wires[k].forEach(w => { const [c, rev] = flow[k]; w.setAttribute('class', 'wire' + (c ? ' flow' + (rev ? ' rev' : '') : '')); w.style.stroke = c; });
+  blade.setAttribute('y2', S.bypass ? 282 : 340); blade.style.stroke = r.src !== 'none' ? C[r.src] : '';
+  const edge = (b, c) => b.style.stroke = c; edge(mainB, on ? C[r.main] : ''); edge(backB, r.src !== 'none' ? C[r.src] : ''); edge(invB, S.bypass || r.src === 'none' ? '' : C[r.src]);
+  pvs.forEach(p => p.classList.toggle('on', day)); bars.forEach((b, i) => b.classList.toggle('on', i < { empty: 0, low: 1, half: 2, full: 4 }[S.batt]));
+  cutT.style.display = on ? 'none' : '';
+  const batt = S.bypass ? 'switched out' : r.charging ? 'charging' : r.src === 'batt' ? 'in use' : S.batt === 'empty' ? 'empty' : 'waiting';
+  const meter = !on ? 'off' : r.exporting ? 'sending extra out' : 'using main line';
+  const mainS = !on ? 'dark' : r.exporting ? 'on, helped by sun' : 'on, main line';
+  battT.textContent = batt; meterT.textContent = meter; mainT.textContent = mainS; backT.textContent = r.src === 'none' ? 'dark' : 'on: ' + N[r.src].toLowerCase();
+  invT.textContent = S.bypass ? 'off for service' : r.src === 'none' ? 'nothing to use' : 'using: ' + N[r.src].toLowerCase(); invT2.style.display = S.bypass ? 'none' : '';
+  const card = (t, v, c) => `<div style="--c:${c}"><span>${t}</span><b>${v}</b></div>`;
+  $('stat').innerHTML = card('Backed-up panel', r.src === 'none' ? 'Dark' : `On, from: ${N[r.src]}`, C[r.src]) + card('Main panel', mainS[0].toUpperCase() + mainS.slice(1), C[r.main])
+    + card('Battery', batt[0].toUpperCase() + batt.slice(1), r.charging ? C.sun : r.src === 'batt' ? C.batt : '#777') + card('Meter', meter[0].toUpperCase() + meter.slice(1), on ? C[r.main] : '#777');
+  $('out').innerHTML = `${r.why}${r.exporting ? ' With a zero-export setup, the inverter holds the extra back instead.' : ''}<div class="todo"><b>What we do:</b> ${r.todo || 'Nothing. It runs by itself.'}</div>`;
+  document.querySelectorAll('.seg button').forEach(b => { const y = S[b._k] === b._v; b.classList.toggle('on', y); b.setAttribute('aria-pressed', y); });
+  document.querySelectorAll('#scen button').forEach(b => { const y = KEYS.concat('onBatt').every(k => S[k] === b._st[k]); b.classList.toggle('on', y); b.setAttribute('aria-pressed', y); });
+}
+render();
+addEventListener('pageshow', e => { if (e.persisted) { Object.assign(S, POWER.load()); render(); } });
+
+// --- every case, worked out by the same rules as the simulator ---
+POWER_CASES.forEach(([name, st]) => { const r = POWER.pick({ ...st }), c = (k, t) => `<td><b style="color:${k === 'none' ? 'var(--red)' : POWER.COLORS[k]}">${t}</b></td>`;
+  $('cases').insertAdjacentHTML('beforeend', `<tr><td>${name}</td>${c(r.src, r.src === 'none' ? 'Dark' : POWER.NAMES[r.src])}${c(r.main, r.main === 'none' ? 'Dark' : r.exporting ? 'Sun, main line helps' : 'Main line')}<td>${st.bypass ? 'Switched out' : r.charging ? 'Charging' : r.src === 'batt' ? 'In use' : st.batt === 'empty' ? 'Empty' : 'Waiting'}</td><td>${r.todo || 'Nothing. It runs by itself.'}</td></tr>`); });
+
+// --- sizing ---
+let loads, a;
+const ASK = [['sun', 'Full-sun hours a day, year average', .5, 8, .1], ['lowSun', 'Full-sun hours a day, darkest month', .5, 8, .1], ['loss', 'What survives heat, dust and wiring (%)', 10, 100, 1],
+  ['panelW', 'One solar panel (watts)', 50, 1000, 10], ['cutHours', 'Hours the battery must last with no sun', 1, 96, 1], ['usable', 'Part of the battery we may use (%)', 10, 100, 1],
+  ['invEff', 'What survives the inverter (%)', 50, 100, 1], ['module', 'One battery module (kWh)', .5, 50, .01], ['reserve', 'Battery kept back for power cuts (%)', 0, 100, 5]];
+const read = (i, min, max) => Math.min(max, Math.max(min, Number.isFinite(i.valueAsNumber) ? i.valueAsNumber : min));
+function build() {
+  loads = LOADS.map(l => [...l]); a = { ...ASSUME };
+  $('loads').innerHTML = '<tr><th>Appliance</th><th>How many</th><th>Watts each</th><th>Hours a day</th><th>Panel</th><th class="num">kWh a day</th></tr>' + loads.map((l, i) =>
+    `<tr><td>${l[0]}</td>${[1, 2, 3].map(c => `<td><input type="number" min="0" max="${[0, 99, 20000, 24][c]}" step="any" value="${l[c]}" data-i="${i}" data-c="${c}" aria-label="${l[0]}: ${['', 'how many', 'watts each', 'hours a day'][c]}"></td>`).join('')}
+    <td><select data-i="${i}" aria-label="${l[0]}: panel"><option value="1"${l[4] ? ' selected' : ''}>Backed up</option><option value=""${l[4] ? '' : ' selected'}>Main</option></select></td><td class="num" id="k${i}"></td></tr>`).join('');
+  $('assume').innerHTML = ASK.map(([k, t, min, max, step]) => `<label>${t}<input type="number" min="${min}" max="${max}" step="${step}" value="${a[k]}" data-a="${k}"></label>`).join('');
+  answer();
+}
+function answer() {
+  const z = sizeSystem(loads, a), f = (n, d = 1) => n.toLocaleString('en', { maximumFractionDigits: d });
+  loads.forEach((l, i) => $('k' + i).textContent = f(l[1] * l[2] * l[3] / 1000, 2));
+  $('maths').innerHTML = [
+    `<b>Use in a day.</b> Watts × hours, added up: backed-up panel ${f(z.backedKwh)} kWh + main panel ${f(z.dayKwh - z.backedKwh)} kWh = <b>${f(z.dayKwh)} kWh a day</b>, about ${f(z.monthKwh, 0)} kWh a month. Compare this with the electric bill.`,
+    `<b>Panels.</b> One kilowatt of panels gives ${f(a.sun)} sun hours × ${f(a.loss, 0)}% = ${f(z.perKwp, 2)} kWh a day. ${f(z.dayKwh)} ÷ ${f(z.perKwp, 2)} = ${f(z.pvKwp, 2)} kW, so <b>${z.panels} panels of ${f(a.panelW, 0)} W = ${f(z.arrayKwp, 2)} kW</b>, making about ${f(z.makesKwh)} kWh on an average day.`,
+    `<b>Darkest month check.</b> ${f(z.arrayKwp, 2)} kW × ${f(a.lowSun)} × ${f(a.loss, 0)}% = ${f(z.lowKwh)} kWh a day, ${z.lowKwh >= z.backedKwh ? 'still enough for' : '<b>not enough for</b>'} the backed-up panel (${f(z.backedKwh)} kWh). The main line covers the rest.`,
+    `<b>Battery.</b> ${f(z.backedKwh)} kWh × ${f(a.cutHours, 0)} of 24 hours ÷ ${f(a.usable, 0)}% ÷ ${f(a.invEff, 0)}% = ${f(z.battKwh)} kWh, so <b>${z.modules} module${z.modules === 1 ? '' : 's'} of ${f(a.module, 2)} kWh = ${f(z.bankKwh)} kWh</b>. Full, it runs the backed-up panel for about ${f(z.lastsH, 0)} hours with no sun at all. The ${f(a.reserve, 0)}% reserve alone gives about ${f(z.reserveH, 0)} hours.`,
+    `<b>Inverter.</b> Everything backed up at once is ${f(z.runW, 0)} W. A motor pulls several times its normal power for a moment as it starts (4 times assumed for the pumps), so the worst moment is about ${f(z.surgeW, 0)} W. With a quarter to spare, and short bursts of twice its rating, the next common size is <b>${z.tooBig ? 'larger than one home unit: ask the engineer' : f(z.invKw, 0) + ' kW'}</b>.`,
+    `<b>For the engineer.</b> At full power that inverter carries about ${f(z.acAmps, 0)} A at 230 V, and pulls about ${f(z.battAmps, 0)} A from a 48 V battery. Breakers and cables must be chosen above that, by the engineer.`,
+  ].map(x => `<li>${x}</li>`).join('');
+  const card = (t, v) => `<div style="--c:var(--amber)"><span>${t}</span><b>${v}</b></div>`;
+  $('answer').innerHTML = card('Solar panels', `${z.panels} × ${f(a.panelW, 0)} W, about ${f(z.arrayKwp)} kW`) + card('Battery', `About ${f(z.bankKwh)} kWh`) + card('Hybrid inverter', z.tooBig ? 'Ask the engineer' : `About ${f(z.invKw, 0)} kW`);
+}
+document.querySelector('.sizing').addEventListener('input', e => { const t = e.target;
+  if (t.dataset.a) a[t.dataset.a] = read(t, +t.min, +t.max);
+  else if (t.dataset.c) loads[t.dataset.i][t.dataset.c] = read(t, 0, +t.max);
+  else if (t.tagName === 'SELECT') loads[t.dataset.i][4] = !!t.value;
+  answer(); });
+$('reset').onclick = build;
+build();
+</script>
+</body>
+</html>

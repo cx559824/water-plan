@@ -97,6 +97,7 @@
     body.touring #panel { display:none; }
     #caption { left:8px; right:8px; bottom:8px; top:auto; max-height:46vh; overflow:auto; }
     #caption .body { font-size:14px; }
+    #caption .h { flex-wrap:wrap; } #caption .t { flex:1 1 70%; } #caption .x { margin-left:0; }
     #hint { display:none; }
     #pumpBadge { top:92px; left:8px; right:8px; max-width:none; font-size:12.5px; padding:6px 9px; }
     body.touring #pumpBadge { display:none; }
@@ -111,13 +112,13 @@
 </head>
 <body>
 <div id="app"></div>
-<header><h1>Our Water Plan</h1><p>Deep well + rainwater, filtered, stored and made safe to drink. A picture of the plan, not to scale. <a class="hl" href="wiring.html">How the pump control is wired →</a></p></header>
+<header><h1>Our Water Plan</h1><p>Deep well + rainwater, filtered, stored and made safe to drink. A picture of the plan, not to scale. <a class="hl" href="solar.html">Solar power for the whole house →</a> · <a class="hl" href="wiring.html">How the pump control is wired →</a></p></header>
 <div id="views"></div>
 <aside id="panel"></aside>
 <div id="caption"><div class="h"><span class="n"></span><span class="t"></span><span class="x"><button id="play">Play</button><button id="prev">Back</button><button id="next">Next</button><button id="close">Close</button></span></div><div class="body"></div></div>
 <div id="hint">Drag to turn · scroll or pinch to zoom · right-drag to move · tap a label to learn more</div>
 <div id="loading"><span>Loading the 3D plan…</span></div>
-<script src="solar.js"></script>
+<script src="solar.js?v=20270102"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -142,13 +143,17 @@ const GROUPS = [
     { tag:'T', name:'Storage tank', nodes:['Tank_Bestank'], d:'One large tank holds the filtered water. Rain fills it first; a float switch turns the well pump off when the tank is full, so the well only tops up what the rain does not cover.' },
   ]},
   { title: 'To the house', items: [
-    { tag:'P', name:'Pump house', nodes:['Pump_Motor','Bladder_Tank'], d:'Our existing pump and pressure tank, now under a small roof. They draw clean water from the tank and push it to every tap. A cartridge filter here protects all the taps and the water heater.' },
-    { tag:'K', name:'Drinking water at the kitchen sink', nodes:['K3_UV_Chamber'], d:'Under the kitchen sink, the water passes a fine filter, a carbon filter for taste and smell, then a UV lamp that kills germs. It feeds its own drinking-water tap. During a power cut the lamp is off, so boil water from that tap until power is back.' },
+    { tag:'P', name:'Pump house', nodes:['Pump_Motor','Bladder_Tank'], d:'Our existing pump and pressure tank, now under a small roof. They draw clean water from the tank and push it to every tap. A cartridge filter here protects all the taps and the water heater. It is on the backed-up panel, so the taps keep working in a power cut.' },
+    { tag:'K', name:'Drinking water at the kitchen sink', nodes:['K3_UV_Chamber'], d:'Under the kitchen sink, the water passes a fine filter, a carbon filter for taste and smell, then a UV lamp that kills germs. It feeds its own drinking-water tap. The lamp is on the backed-up panel, so it stays on in a power cut. If the whole house ever goes dark, boil water from that tap until power is back.' },
   ]},
-  { title: 'Power for the well pump', items: [
-    { tag:'SP', name:'Solar panels', nodes:['Solar_Panel'], d:'Panels on a frame in the yard turn sunlight into power for the well pump. Any sun the pump does not need charges the battery.' },
-    { tag:'I', name:'Hybrid inverter', nodes:['Hybrid_Inverter'], d:'Picks where the pump gets its power, all by itself: the sun first, then the battery, and the main line from the house only when the battery is empty. Its light shows which one is in use: yellow for the sun, green for the battery, red for the main line.' },
-    { tag:'B', name:'Battery', nodes:['Battery_Bank'], d:'Stores spare sun for the night and cloudy spells. The sun charges it, and the pump only goes back on the battery once the sun has filled it. The lights on the front show how full it is.' },
+  { title: 'Power for the whole house', items: [
+    { tag:'SP', name:'Solar panels', nodes:['Solar_Panel'], d:'Eight panels on a strong frame in the yard turn sunlight into power for the house and the pumps. What the house does not need charges the battery.' },
+    { tag:'I', name:'Hybrid inverter', nodes:['Hybrid_Inverter'], d:'Picks where the power comes from, all by itself: the sun first, then the battery, and the main line when the battery is empty. Its light shows which one is in use: yellow for the sun, green for the battery, red for the main line.' },
+    { tag:'B', name:'Battery bank', nodes:['Battery_Bank'], d:'Stores spare sun for the night, cloudy spells and power cuts. It sits raised off the floor in case of floods. The lights on the front show how full it is.' },
+    { tag:'X', name:'Bypass switch', nodes:['Bypass_Switch'], d:'The only switch a person turns. It feeds the backed-up panel straight from the main line while the inverter is being serviced. Afterwards it must go back to Inverter.' },
+    { tag:'E', name:'Backed-up panel', nodes:['Backup_Panel'], d:'The important things, which stay on in a power cut: lights, fridge, fans, Wi-Fi, TV, the deep well pump, the pressure pump and the UV lamp for drinking water.' },
+    { tag:'M', name:'Main panel', nodes:['Main_Panel'], d:'The heavy things, which go off in a power cut: aircon, shower heater, rice cooker, washing machine and iron. The main line feeds it, and spare sun helps.' },
+    { tag:'G', name:'Main line and meter', nodes:['Grid_Meter'], d:'We stay connected to the electric company. The main line takes over by itself when there is no stored energy left. If net metering is approved, extra sun goes out through this meter and earns credit on the bill.' },
   ]},
 ];
 const ITEMS = GROUPS.flatMap(g => g.items);
@@ -166,10 +171,12 @@ const STEPS = [
   { t:'Into the storage tank', nodes:['R8_','R9_','Tank_Bestank'], d:'Filtered water runs downhill into the storage tank. Its inlet pipe reaches down near the bottom, so incoming water does not stir up anything that has settled.' },
   { t:'Rain first, the well only tops up', nodes:['Tank_FloatSwitch','Tank_Overflow','Tank_Bestank'], d:'A float switch in the tank turns the well pump off when the tank is full. After a rain we use the free rainwater first, and the well only tops up what the rain does not cover. If the tank ever overfills, its own overflow sends the extra to the drain.' },
   { t:'The well pump runs itself', nodes:['Well_Control_','Well_Rain_Sensor','Drum_High_Float','Tank_FloatSwitch','Tank_Junction','Tank_Reserve','Control_Conduit'], d:'A control box at the well decides when the well pump runs. It starts the pump only when the tank is low and it is not raining. It stops the pump when the tank is full, when the sand filter is about to brim over, or when the well itself runs low. A small rain sensor at the gutter keeps the pump off while it rains, so the free rainwater fills the tank first. If the tank gets very low during a long drizzle, a second float lets the pump run anyway so we never run out. An Auto / Off / Manual switch lets us take over at any time.' },
-  { t:'Power from the sun', nodes:['Solar_','Hybrid_Inverter','Battery_Bank'], d:'Solar panels on a frame in the yard power the well pump. Under them, a hybrid inverter picks the power source by itself. The sun comes first, and any spare sun charges the battery. With no sun, the battery takes over, as long as the sun has filled it. When the battery runs empty, the inverter switches to the main line from the house, and back to the battery once the sun has filled it again. So the pump can always run, day and night.' },
+  { t:'Power from the sun', nodes:['Solar_Panel','Solar_Frame'], d:'Solar panels on a frame in the yard power the house and both pumps. The frame stands on concrete footings, built for typhoon winds, and the roof stays free to catch clean rain.' },
+  { t:'The house picks its own power', nodes:['Solar_Switch','Hybrid_Inverter','Battery_Bank','Bypass_Switch','Backup_Panel','Main_Panel','Grid_Meter'], d:'On the house wall, a hybrid inverter picks the power source by itself. The sun comes first, and spare sun charges the battery. With no sun, the battery takes over, as long as the sun has filled it. When there is no stored energy left, the main line takes over, until the sun has filled the battery again.' },
+  { t:'When there is a power cut', nodes:['Battery_Bank','Backup_Panel','Main_Panel'], d:'The heavy things on the main panel go off. The important things on the backed-up panel stay on, from the sun by day and the battery by night: lights, fridge, fans, Wi-Fi, both pumps and the drinking-water lamp. If the battery also runs empty at night, the house is dark until the sun or the main line is back. Then it all starts again by itself.' },
   { t:'Pump house', nodes:['Pump_','Bladder_Tank','PumpHouse_','Suction_'], d:'Our existing pump and pressure tank sit beside the tank under a small roof. The tank feeds the pump by gravity, which is easy on the pump. The pump keeps pressure in the house pipes, and a cartridge filter here catches any fine sand that slipped through.' },
   { t:'Every tap in the house', nodes:['House_Supply','House_MainValve','To_Other_Taps'], d:'From the pump house, clean water goes into the house for showers, washing, laundry, toilets and cooking. This water is clean, but not yet treated for drinking.' },
-  { t:'Drinking water at the kitchen sink', nodes:['K1_','K2_','K3_','K4_','Kitchen_Feed'], d:'At the kitchen sink a small line goes through a fine filter, then a carbon filter for taste and smell, then a UV lamp that kills germs, and out of its own drinking-water tap. In a power cut the lamp is off, so boil water from that tap until power returns.' },
+  { t:'Drinking water at the kitchen sink', nodes:['K1_','K2_','K3_','K4_','Kitchen_Feed'], d:'At the kitchen sink a small line goes through a fine filter, then a carbon filter for taste and smell, then a UV lamp that kills germs, and out of its own drinking-water tap. The lamp is on the backed-up panel, so it stays on in a power cut. If the whole house ever goes dark, boil water from that tap until power returns.' },
   { t:'Looking after it', nodes:null, d:'Rinse the leaf screens and the spin-down filter regularly. Open the first-flush cap now and then to clear silt. Scrape the top of the sand when the filter slows. Change the cartridges when the water pressure drops, and the UV lamp once a year. Have the drinking water tested by a lab before relying on it, then once a year.' },
 ];
 let stepIx = -1, lit = [];
@@ -178,7 +185,11 @@ function lampState() {
   if (window._pumpLamp) window._pumpLamp.material.emissive.setHex(pumpOn ? 0x22cc44 : 0x000000);
   if (window._faultLamp) window._faultLamp.material.emissive.setHex(pumpOn ? 0x000000 : 0xcc2222);
   // Inverter light shows the power source; battery lights show how full it is.
-  if (window._invLamp) window._invLamp.material.emissive.set(POWER.COLORS[pwr.src]).multiplyScalar(pwr.src === 'none' ? 0 : 1);
+  if (window._invLamp) window._invLamp.material.emissive.set(POWER.COLORS[pwr.src]).multiplyScalar(pwr.src === 'none' || S.bypass ? 0 : 1);
+  if (window._backLamp) window._backLamp.material.emissive.setHex(pwr.src !== 'none' ? 0x2fd060 : 0x000000);
+  if (window._mainLamp) window._mainLamp.material.emissive.setHex(pwr.main !== 'none' ? 0x2fd060 : 0x000000);
+  const lit = S.sun === 'night' && pwr.src !== 'none'; (window._houseLights || []).forEach(m => m.material.emissive.setHex(lit ? 0xffd890 : 0x000000)); houseGlow.visible = lit;
+  if (window._bypassH) window._bypassH.rotation.z = S.bypass ? -0.8 : 0.8;
   (window._battBars || []).forEach((m, i) => m.material.emissive.setHex(i < BATT_BARS[S.batt] ? 0x2fd060 : 0x000000));
 }
 function light(objs) {
@@ -201,11 +212,13 @@ function showStep(i) {
 function renderSim() {
   document.querySelectorAll('.sim .seg button').forEach(b => b.classList.toggle('on', JSON.stringify(S[b.dataset.k]) === b.dataset.v));
   const src = `<span class="srcline"><i style="--c:${POWER.COLORS[pwr.src]}"></i>${pwr.src === 'none' ? '<b>No power for the pump</b>' : `${pumpOn ? 'Powered by' : 'Power ready from'}: <b>${POWER.NAMES[pwr.src]}</b>`}</span>`;
-  const html = `<b class="${pumpOn ? 'on' : 'off'}">Well pump: ${pumpOn ? 'RUNNING' : 'OFF'}</b><span>${pumpWhy}</span>${src}
+  const house = `<span class="srcline"><i style="--c:${POWER.COLORS[pwr.main === 'none' && pwr.src !== 'none' ? 'batt' : pwr.src]}"></i>House: <b>${pwr.src === 'none' ? 'all dark' : pwr.main === 'none' ? 'power cut, important things stay on' : 'everything has power'}</b></span>`;
+  const html = `<b class="${pumpOn ? 'on' : 'off'}">Well pump: ${pumpOn ? 'RUNNING' : 'OFF'}</b><span>${pumpWhy}</span>${src}${house}
     <span class="pwr"><button class="tg" role="switch" aria-checked="${pumpOn}" data-sw="${pumpOn ? 'off' : 'manual'}"><i></i>${pumpOn ? 'Pump on' : 'Pump off'}</button>${S.sw === 'auto' ? '' : '<button data-sw="auto">Back to Auto</button>'}</span>`;
   const out = document.querySelector('.sim .out'); if (out) out.innerHTML = html;
   const bd = document.getElementById('pumpBadge'); if (bd) bd.innerHTML = html;
-  const so = document.querySelector('.sim .sout'); if (so) so.innerHTML = `<b style="color:${POWER.COLORS[pwr.src]}">Pump power: ${POWER.NAMES[pwr.src]}</b><span>${pwr.why}</span>`;
+  const so = document.querySelector('.sim .sout'); if (so) so.innerHTML = `<b style="color:${POWER.COLORS[pwr.src]}">Backed-up panel: ${POWER.NAMES[pwr.src]}</b><span>${pwr.why}</span>
+    <b style="color:${POWER.COLORS[pwr.main]}; margin-top:6px">Main panel: ${pwr.main === 'none' ? 'Dark' : pwr.main === 'sun' ? 'Sun, main line helps' : 'Main line'}</b>${pwr.todo ? `<span><b>What we do</b>${pwr.todo}</span>` : ''}`;
 }
 function closeTour() { stopPlay(); if (tourRain) { setHeavy(false); tourRain = false; } document.body.classList.remove('touring'); document.getElementById('caption').style.display = 'none'; stepIx = -1; light([]); document.querySelectorAll('ol.steps li').forEach(li => li.classList.remove('on')); }
 document.getElementById('next').onclick = () => { stopPlay(); showStep(stepIx + 1); };
@@ -225,7 +238,8 @@ const VIEWS = [
   { name:'Well path', nodes:['Well_Apron','SpinDown','R6_Sand_Drum','Tank_Bestank'] },
   { name:'Pump house', nodes:['PumpHouse_Roof','Bladder_Tank','Tank_Bestank'] },
   { name:'Kitchen', nodes:['Kitchen_Counter','K1_','K3_'] },
-  { name:'Solar power', nodes:['Solar_Panel','Battery_Bank','Well_Control_Box'] },
+  { name:'Solar', nodes:['Solar_Panel','Solar_Frame'] },
+  { name:'House power', nodes:['Solar_Switch','Battery_Bank','Grid_Meter'] },
 ];
 
 const app = document.getElementById('app');
@@ -247,11 +261,16 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
   const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5fa8e6'); gr.addColorStop(0.55, '#a9d4f2'); gr.addColorStop(1, '#fde7c4');
   g.fillStyle = gr; g.fillRect(0, 0, 2, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; window._skyDay = t; }
 const camera = new THREE.PerspectiveCamera(40, innerWidth/innerHeight, 0.01, 2000);
+// Centre the picture in the part of the screen the side panel leaves free.
+function fitView() { camera.aspect = innerWidth / innerHeight; camera.setViewOffset(innerWidth, innerHeight, innerWidth > 760 ? 173 : 0, 0, innerWidth, innerHeight); }
+fitView();
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 const hemi = new THREE.HemisphereLight(0xd6ecff, 0x7d8a5a, 1.5); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d2, 3.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
 sun.position.set(5, 10, 7); scene.add(sun, sun.target);
+// Warm light inside the house at night, as long as the backed-up panel has power.
+const houseGlow = new THREE.PointLight(0xffd08a, 14, 7); houseGlow.position.set(11, 2.1, 0.6); houseGlow.visible = false; scene.add(houseGlow);
 
 let model, size = 10;
 const box = new THREE.Box3(), sysBox = new THREE.Box3();
@@ -267,7 +286,7 @@ let anim = null;
 function flyTo(b, k = 1.0) {
   const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length() || size;
   const dir = new THREE.Vector3(0.55, 0.5, 1).normalize();
-  const to = c.clone().add(dir.multiplyScalar(s * 1.25 * k + size * 0.04));
+  const to = c.clone().add(dir.multiplyScalar(s * 1.25 * k * (camera.aspect < 0.8 ? 1.5 : 1) + size * 0.04));
   anim = { p0: camera.position.clone(), t0: controls.target.clone(), p1: to, t1: c, t: 0 };
 }
 
@@ -275,7 +294,7 @@ const viewsEl = document.getElementById('views');
 VIEWS.forEach((v, i) => { const b = document.createElement('button'); b.textContent = v.name; b.onclick = () => showView(i); viewsEl.appendChild(b); });
 function showView(i) {
   [...viewsEl.children].forEach((b, j) => { if (!b.classList.contains('flow')) b.classList.toggle('on', i === j); });
-  const v = VIEWS[i]; flyTo(v.nodes ? boundsOf(find(v.nodes)) : sysBox, v.nodes ? 0.9 : 0.85);
+  const v = VIEWS[i]; flyTo(v.nodes ? boundsOf(find(v.nodes)) : sysBox, (v.nodes ? 0.9 : 0.85) * (camera.aspect < 0.8 ? 1.4 : 1));
 }
 
 // Moving dots that show water travelling along the pipes, in the direction it flows.
@@ -312,25 +331,36 @@ stepFlows(0);
   set(!matchMedia('(prefers-reduced-motion: reduce)').matches);
   b.onclick = () => set(!flowGroup.visible); viewsEl.appendChild(b); }
 
-// Moving dots in the power cables: sun to the inverter, battery in and out, the main line from the house
-// (along the existing conduit to the control box, then on to the inverter), and the inverter's output to the control box.
+// Moving dots in the power cables. The panels' cable and the pump's feeder run in the ground along the front; the rest is
+// on the house wall: street and meter to the main panel, the inverter with its battery, the bypass switch, the backed-up panel.
+const WZ = 3.1; // just in front of the house wall
 const PFLOWS = {
-  sun:   [[2.9,1.5,-1.1],[1.75,1.5,-1.1],[1.75,1.18,-0.8]],
-  charge:[[1.93,0.9,-0.72],[2.12,0.9,-0.72],[2.12,0.6,-0.72],[2.35,0.6,-0.72]],
-  grid:  [[8.05,1.2,3.05],[8.05,0.04,3.05],[8.05,0.04,3.45],[1.94,0.04,3.45],[1.94,0.04,2.35],[1.96,0.04,2.3],[1.96,0.04,-0.84],[1.75,0.04,-0.84],[1.75,0.72,-0.84]],
-  out:   [[1.8,0.72,-0.76],[1.8,0.04,-0.76],[2.04,0.04,-0.76],[2.04,0.04,2.3],[2.04,0.78,2.33]],
+  sun:    [[3.55,1.36,-0.65],[3.55,0.04,-0.65],[3.55,0.04,3.6],[10.25,0.04,3.6],[10.25,0.04,WZ],[10.25,1.5,WZ],[10.64,1.5,WZ]],
+  charge: [[10.85,1.21,WZ],[10.85,0.96,WZ]],
+  grid:   [[14.9,4.1,4.0],[13.45,2.9,WZ],[13.45,1.6,WZ],[13.0,1.6,WZ]],
+  tie:    [[12.8,1.2,WZ],[12.8,1.06,WZ],[10.98,1.06,WZ],[10.98,1.21,WZ]],
+  bypass: [[12.7,1.8,WZ],[12.7,1.95,WZ],[11.5,1.95,WZ],[11.5,1.66,WZ]],
+  inv:    [[11.06,1.5,WZ],[11.4,1.5,WZ]],
+  out:    [[11.6,1.5,WZ],[11.92,1.5,WZ]],
+  pump:   [[12.1,1.25,WZ],[12.1,0.04,WZ],[12.1,0.04,3.45],[1.94,0.04,3.45],[1.94,0.04,2.35],[2.04,0.04,2.3],[2.04,0.78,2.33]],
 };
 const powerGroup = new THREE.Group(); flowGroup.add(powerGroup);
 const pf = {};
-Object.entries(PFLOWS).forEach(([k, p]) => { pf[k] = makeFlow({ k, s:0.5, p }, 0.026, powerGroup); flows.push(pf[k]); });
-pf.discharge = makeFlow({ k:'discharge', s:0.5, p:[...PFLOWS.charge].reverse() }, 0.026, powerGroup); flows.push(pf.discharge);
+Object.entries({ ...PFLOWS, discharge:[...PFLOWS.charge].reverse(), exportOut:[...PFLOWS.grid].reverse(), tieOut:[...PFLOWS.tie].reverse() })
+  .forEach(([k, p]) => { pf[k] = makeFlow({ k, s:0.5, p }, 0.026, powerGroup); flows.push(pf[k]); });
 function showPower() {
-  const on = (k, v, c) => { pf[k].mesh.visible = v; if (c) pf[k].mesh.material.color.set(c); };
-  on('sun', pwr.charging || (pumpOn && pwr.src === 'sun'), POWER.COLORS.sun);
-  on('charge', pwr.charging, POWER.COLORS.sun);
-  on('discharge', pumpOn && pwr.src === 'batt', POWER.COLORS.batt);
-  on('grid', pumpOn && pwr.src === 'grid', POWER.COLORS.grid);
-  on('out', pumpOn && pwr.src !== 'none', POWER.COLORS[pwr.src]);
+  const C = POWER.COLORS, src = pwr.src, on = (k, v, c) => { pf[k].mesh.visible = v; pf[k].mesh.material.color.set(c); };
+  on('sun', pwr.charging || src === 'sun', C.sun);
+  on('charge', pwr.charging, C.sun);
+  on('discharge', src === 'batt', C.batt);
+  on('grid', pwr.main === 'grid', C.grid);
+  on('exportOut', pwr.exporting, C.sun);
+  on('tie', src === 'grid' && !S.bypass, C.grid);
+  on('tieOut', pwr.exporting, C.sun);
+  on('bypass', src === 'grid' && S.bypass, C.grid);
+  on('inv', src !== 'none' && !S.bypass, C[src]);
+  on('out', src !== 'none', C[src]);
+  on('pump', pumpOn && src !== 'none', C[src]);
 }
 
 // Standing water: the storage tank about two-thirds full, a thin pool on the sand, the first-flush pipe full of dirty first rain.
@@ -381,7 +411,8 @@ let pumpOn = true, pumpWhy = '', pwr = POWER.pick(S);
 const BATT_BARS = { empty:0, low:1, half:2, full:4 };
 const TANK_Y = { verylow:0.3, low:0.45, half:0.75, full:1.25 };
 function decide() {
-  if (pwr.src === 'none') return [false, 'There is no power at all: a power cut, no sun and an empty battery. The pump cannot run.'];
+  if (pwr.src === 'none') return [false, S.bypass ? 'Power cut while the bypass switch is on Main line, so the battery cannot help. The pump has no power.'
+    : 'There is no power at all: a power cut, no sun and an empty battery. The pump cannot run.'];
   if (S.sw === 'off') return [false, 'The switch is on Off, so the pump stays off.'];
   if (S.well === 'dry') return [false, 'The well is running low. The dry-run protector rests the pump and tries again later.'];
   if (S.drum === 'high') return [false, 'The sand filter is brimming. Its float stops the pump until the water drains through.'];
@@ -464,24 +495,20 @@ const panel = document.getElementById('panel');
       seg.appendChild(b); });
     el.appendChild(row); });
   addRows(sim.querySelector('.ctl'), CTL);
-  // Solar power: same idea, for where the pump's power comes from. Each situation also asks for water, so the pump runs.
-  const hp = document.createElement('h2'); hp.textContent = 'Try the solar power'; panel.appendChild(hp);
+  // House power: same idea, for where the power comes from. Each situation also asks for water, so the pump runs.
+  const hp = document.createElement('h2'); hp.textContent = 'Try the house power'; panel.appendChild(hp);
   const ps = document.createElement('div'); ps.className = 'sim'; panel.appendChild(ps);
-  ps.innerHTML = `<p>The hybrid inverter picks the pump's power by itself: the sun first, then the battery once the sun has filled it, and the main line from the house when the battery is empty. Tap a situation or set the sun, battery and main line yourself.</p>
+  ps.innerHTML = `<p>The hybrid inverter picks the power by itself: the sun first, then the battery once the sun has filled it, and the main line when the battery is empty. In a power cut the important things stay on and the heavy ones go off. Tap a situation or set it yourself. <a href="solar.html" style="color:var(--amber)">See the whole solar plan</a>.</p>
     <div class="scen"></div><div class="ctl"></div><div class="out sout"></div>`;
   const RUN = { sw:'auto', rain:false, heavy:false, tank:'low', drum:'ok', well:'ok' };
   addScen(ps.querySelector('.scen'), [
-    ['Sunny day', { ...RUN, sun:'day', batt:'half', grid:'on', onBatt:true }],
-    ['Night, battery full', { ...RUN, sun:'night', batt:'full', grid:'on' }],
-    ['Night, battery empty', { ...RUN, sun:'night', batt:'empty', grid:'on' }],
-    ['Next morning, battery refilling', { ...RUN, sun:'day', batt:'low', grid:'on', onBatt:false }],
-    ['Power cut at night', { ...RUN, sun:'night', batt:'half', grid:'off', onBatt:true }],
-    ['Power cut, battery empty', { ...RUN, sun:'night', batt:'empty', grid:'off' }],
-  ], ['Solar_Panel', 'Battery_Bank', 'Well_Control_Box']);
+    ...POWER_CASES.map(([name, st]) => [name, { ...RUN, ...st }]),
+  ], ['Solar_Switch', 'Battery_Bank', 'Grid_Meter']);
   addRows(ps.querySelector('.ctl'), [
     ['Sun', 'sun', [['Sun up', 'day'], ['Night', 'night']]],
     ['Battery', 'batt', [['Empty', 'empty'], ['Low', 'low'], ['Half', 'half'], ['Full', 'full']]],
     ['Main line', 'grid', [['On', 'on'], ['Power cut', 'off']]],
+    ['Bypass', 'bypass', [['Inverter', false], ['Main line', true]]],
   ]);
   const h2 = document.createElement('h2'); h2.textContent = 'Parts of the system'; panel.appendChild(h2); }
 const key = document.createElement('div'); key.className = 'key';
@@ -501,8 +528,8 @@ function select(it) {
   it.btn.scrollIntoView({ block:'nearest', behavior:'smooth' });
 }
 
-// Solar power parts, drawn here in the same plain style as the CAD model: panels on a frame in the yard behind the
-// control box, the hybrid inverter and the battery in their shade, and a conduit on to the control box.
+// Power parts, drawn here in the same plain style as the CAD model: eight panels on a frame in the yard, and on the front
+// wall of the house the inverter, battery, bypass switch, backed-up panel, main panel and meter under a small roof.
 function buildSolar() {
   const g = new THREE.Group(); g.name = 'Solar_Power';
   const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness:0.7, ...o });
@@ -512,10 +539,11 @@ function buildSolar() {
     const o = add(name, new THREE.CylinderGeometry(r, r, a.distanceTo(b), 8), mat(color), ...a.clone().lerp(b, 0.5).toArray());
     o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.sub(a).normalize()); });
   const steel = mat(0x9aa3ab, { metalness:0.4, roughness:0.5 });
-  add('Solar_Pad', box(1.9, 0.08, 0.65), mat(0xb9b4aa, { roughness:1 }), 2.2, 0.04, -0.85);
-  // Frame: short posts in front, tall ones behind, so the panels lean toward the morning sun.
-  [1.15, 3.25].forEach(x => { add('Solar_Frame', box(0.06, 1.35, 0.06), steel, x, 0.675, -0.7); add('Solar_Frame', box(0.06, 1.85, 0.06), steel, x, 0.925, -1.7); });
-  add('Solar_Frame', box(2.2, 0.05, 0.05), steel, 2.2, 1.335, -0.7); add('Solar_Frame', box(2.2, 0.05, 0.05), steel, 2.2, 1.835, -1.7);
+  // Frame on concrete footings: lower in front, higher behind, so the two rows of panels lean toward the sun.
+  const tilt = 0.245, [cx, cy, cz] = [2.2, 1.65, -1.8];
+  [0.85, 2.2, 3.55].forEach(x => [[-0.65, 1.34], [-2.95, 1.91]].forEach(([z, h]) => {
+    add('Solar_Frame', box(0.07, h, 0.07), steel, x, h / 2, z); add('Solar_Footing', box(0.34, 0.12, 0.34), mat(0xb9b4aa, { roughness:1 }), x, 0.06, z); }));
+  [[-0.65, 1.33], [-2.95, 1.9]].forEach(([z, y]) => add('Solar_Frame', box(2.9, 0.05, 0.05), steel, cx, y, z));
   const c = document.createElement('canvas'); c.width = 64; c.height = 112; const x2 = c.getContext('2d');
   x2.fillStyle = '#1d3d73'; x2.fillRect(0, 0, 64, 112); x2.strokeStyle = '#7fa3d6'; x2.lineWidth = 1;
   for (let i = 16; i < 64; i += 16) { x2.beginPath(); x2.moveTo(i, 0); x2.lineTo(i, 112); x2.stroke(); }
@@ -523,19 +551,32 @@ function buildSolar() {
   x2.strokeStyle = '#d5dbe1'; x2.lineWidth = 4; x2.strokeRect(0, 0, 64, 112);
   const cells = new THREE.CanvasTexture(c); cells.colorSpace = THREE.SRGBColorSpace;
   const pm = mat(0xffffff, { map:cells, roughness:0.35, metalness:0.2 });
-  [1.48, 2.2, 2.92].forEach(x => add('Solar_Panel', box(0.68, 0.04, 1.2), pm, x, 1.6, -1.2).rotation.x = Math.atan2(0.5, 1.09));
-  // Hybrid inverter on a board, with a small screen and a light that shows the power source.
-  add('Hybrid_Inverter_Post', box(0.06, 1.3, 0.06), steel, 1.75, 0.65, -0.95);
-  add('Hybrid_Inverter_Board', box(0.5, 0.75, 0.03), mat(0x8a6a48), 1.75, 0.95, -0.91);
-  add('Hybrid_Inverter', box(0.36, 0.46, 0.14), mat(0xeef0f2, { roughness:0.4 }), 1.75, 0.95, -0.82);
-  add('Hybrid_Inverter_Screen', box(0.2, 0.08, 0.01), mat(0x1d2a33), 1.75, 1.06, -0.745);
-  window._invLamp = add('Hybrid_Inverter_Lamp', new THREE.SphereGeometry(0.022, 12, 8), mat(0x333333), 1.75, 0.9, -0.745);
-  // Battery cabinet with four lights that show how full it is.
-  add('Battery_Bank', box(0.6, 0.68, 0.36), mat(0xd9dde1, { roughness:0.5 }), 2.65, 0.42, -0.85);
-  window._battBars = [0, 1, 2, 3].map(i => add('Battery_Bank_Level', box(0.07, 0.04, 0.012), mat(0x2a2d33), 2.515 + i * 0.09, 0.62, -0.667));
-  cable('Solar_Cable', PFLOWS.sun.slice(1), 0x222222, 0.012);
-  cable('Solar_Cable', PFLOWS.charge, 0x222222, 0.012);
-  cable('Solar_Conduit', [[1.75, 0.72, -0.8], [1.75, 0.015, -0.8], [2.0, 0.015, -0.8], [2.0, 0.015, 2.3]], 0x8c9399, 0.018);
+  for (let i = 0; i < 8; i++) { const s = i < 4 ? 0.62 : -0.62;
+    add('Solar_Panel', box(0.68, 0.04, 1.2), pm, cx + (i % 4 - 1.5) * 0.72, cy - s * Math.sin(tilt), cz + s * Math.cos(tilt)).rotation.x = tilt; }
+  // House wall, left to right: solar off switch, inverter with the battery below it, bypass switch, backed-up panel, main panel, meter.
+  const grey = mat(0xd9dde1, { roughness:0.5 }), white = mat(0xeef0f2, { roughness:0.4 }), dark = mat(0x1d2a33), red = mat(0xc8402f);
+  const lamp = (name, x, y, z) => add(name, new THREE.SphereGeometry(0.024, 12, 8), mat(0x333333), x, y, z);
+  add('Power_Roof', box(4.1, 0.03, 0.75), mat(0xb5553f), 11.9, 2.3, 3.36).rotation.x = 0.18;
+  add('Solar_Switch', box(0.18, 0.26, 0.1), grey, 10.25, 1.5, 3.05); add('Solar_Switch_Handle', box(0.04, 0.12, 0.03), red, 10.25, 1.5, 3.115);
+  add('Hybrid_Inverter', box(0.42, 0.58, 0.16), white, 10.85, 1.5, 3.08); add('Hybrid_Inverter_Screen', box(0.2, 0.08, 0.01), dark, 10.85, 1.63, 3.165);
+  window._invLamp = lamp('Hybrid_Inverter_Lamp', 10.85, 1.45, 3.165);
+  add('Battery_Plinth', box(0.8, 0.24, 0.42), mat(0xb9b4aa, { roughness:1 }), 10.85, 0.12, 3.21);
+  [0.42, 0.78].forEach(y => add('Battery_Bank', box(0.64, 0.34, 0.3), grey, 10.85, y, 3.17));
+  window._battBars = [0, 1, 2, 3].map(i => add('Battery_Bank_Level', box(0.07, 0.04, 0.012), mat(0x2a2d33), 10.715 + i * 0.09, 0.82, 3.326));
+  add('Bypass_Switch', box(0.24, 0.32, 0.12), grey, 11.5, 1.5, 3.06); window._bypassH = add('Bypass_Switch_Handle', box(0.04, 0.16, 0.03), red, 11.5, 1.5, 3.135);
+  add('Backup_Panel', box(0.38, 0.5, 0.12), white, 12.1, 1.5, 3.06); add('Backup_Panel_Breakers', box(0.24, 0.1, 0.01), dark, 12.1, 1.48, 3.125);
+  window._backLamp = lamp('Backup_Panel_Lamp', 12.1, 1.66, 3.125);
+  add('Main_Panel', box(0.42, 0.6, 0.12), grey, 12.8, 1.5, 3.06); add('Main_Panel_Breakers', box(0.28, 0.2, 0.01), dark, 12.8, 1.46, 3.125);
+  window._mainLamp = lamp('Main_Panel_Lamp', 12.8, 1.71, 3.125);
+  add('Grid_Meter', box(0.24, 0.34, 0.08), grey, 13.45, 1.6, 3.04);
+  add('Grid_Meter_Glass', new THREE.CylinderGeometry(0.095, 0.095, 0.1, 24), mat(0x9fc4d8, { roughness:0.15 }), 13.45, 1.64, 3.12).rotation.x = Math.PI / 2;
+  add('Grid_Pole', new THREE.CylinderGeometry(0.07, 0.1, 4.3, 12), mat(0x8a8378, { roughness:1 }), 14.9, 2.15, 4.0);
+  cable('Grid_Wire', PFLOWS.grid.slice(0, 2), 0x222222, 0.012); cable('Grid_Wire', PFLOWS.grid.slice(1), 0x222222, 0.012);
+  cable('Solar_Cable', PFLOWS.sun, 0x222222, 0.014);
+  ['charge', 'tie', 'bypass', 'inv', 'out'].forEach(k => cable('Power_Cable', PFLOWS[k], 0x222222, 0.012));
+  cable('Power_Conduit', PFLOWS.pump.slice(0, 4), 0x8c9399, 0.018);
+  // Bulbs in the house: on the backed-up panel, so they stay lit at night in a power cut.
+  window._houseLights = [[10.2, -1.2], [12.2, 0.8]].map(([x, z]) => add('House_Light', new THREE.SphereGeometry(0.09, 16, 12), mat(0xf3efe4), x, 2.35, z));
   return g;
 }
 const FADE = { House_Walls:0.18, Kitchen_Cabinet:0.15, Tank_Bestank:0.5, R6_Sand_Drum:0.18, R4_FirstFlush_Chamber:0.45, R6_Drum_Lid:0.3, R6_Layer:0.55, SpinDown_Filter:0.6 };
@@ -543,7 +584,8 @@ new GLTFLoader().load('model.glb?v=2026120702', gltf => {
   model = gltf.scene; scene.add(model); model.add(buildSolar());
   // Well pump automation parts come from the CAD model; light up the run/fault lamps.
   model.traverse(o => { if (!o.isMesh) return; let n = o, nm = ''; while (n && !nm) { nm = n.name || ''; n = n.parent; }
-    if (nm === 'Well_Control_Lamp') window._pumpLamp = o; if (nm === 'Well_Control_Fault_Lamp') window._faultLamp = o; });
+    if (nm === 'Well_Control_Lamp') window._pumpLamp = o; if (nm === 'Well_Control_Fault_Lamp') window._faultLamp = o;
+    if (nm === 'Control_Conduit_Power_From_House') o.visible = false; }); // the pump's feeder now comes from the backed-up panel, drawn in buildSolar
   model.traverse(o => {
     if (!o.isMesh) return;
     let n = o, name = ''; while (n && !name) { name = n.name || ''; n = n.parent; }
@@ -554,7 +596,7 @@ new GLTFLoader().load('model.glb?v=2026120702', gltf => {
   });
   box.setFromObject(model); size = box.getSize(new THREE.Vector3()).length();
   model.traverse(o => { if (!o.isMesh) return; let n = o, nm = ''; while (n && !nm) { nm = n.name || ''; n = n.parent; }
-    if (!/^(House_|Ground|LabelPlate)/.test(nm)) sysBox.expandByObject(o); });
+    if (!/^(House_|Ground|LabelPlate|Grid_Pole|Grid_Wire)/.test(nm)) sysBox.expandByObject(o); });
   skyDay = window._skyDay; skyRain = skyTex([[0, '#6f7a86'], [1, '#c3cad2']]);
   skyNight = skyTex([[0, '#16234a'], [0.6, '#2f4277'], [1, '#6b6a9a']]); buildRain(box); applyState();
   find(['House_Roof']).forEach(o => o.material.color.set(0xb5553f));
@@ -590,7 +632,7 @@ function spreadTags() {
       if (!hit) break; dy = hit.t - 3 - b.bottom; }
     x.t.style.marginTop = dy + 'px'; placed.push({ l: b.left, r: b.right, t: b.top + dy, bo: b.bottom + dy }); });
 }
-addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); labels.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { fitView(); renderer.setSize(innerWidth, innerHeight); labels.setSize(innerWidth, innerHeight); });
 renderer.setAnimationLoop(() => {
   if (anim) { anim.t = Math.min(1, anim.t + 0.04); const e = 1 - Math.pow(1 - anim.t, 3);
     camera.position.lerpVectors(anim.p0, anim.p1, e); controls.target.lerpVectors(anim.t0, anim.t1, e); if (anim.t >= 1) anim = null; }

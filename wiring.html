@@ -9,96 +9,13 @@
 <meta property="og:title" content="How the well pump control works">
 <meta property="og:description" content="The hardware side of our water plan, explained like code.">
 <meta property="og:image" content="https://cx559824.github.io/water-plan/og.jpg">
-<style>
-  :root { --bg:#17191c; --panel:#212429; --panel2:#262a30; --line:#33373d; --text:#e9e6df; --muted:#a3a7ad; --amber:#ffd873; --green:#5fd08a; --red:#ff7a6b; --blue:#6fb8ff; }
-  * { box-sizing:border-box; }
-  html { scroll-behavior:smooth; }
-  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-  a { color:var(--amber); }
-  .wrap { max-width:960px; margin:0 auto; padding:24px 16px 80px; }
-  .top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-  .back { font-size:14px; text-decoration:none; border:1px solid var(--line); background:var(--panel); padding:6px 12px; border-radius:8px; color:var(--text); }
-  h1 { font-size:30px; line-height:1.2; margin:18px 0 6px; }
-  .lede { color:var(--muted); font-size:17px; margin:0 0 20px; max-width:70ch; }
-  h2 { font-size:22px; margin:44px 0 10px; padding-top:8px; border-top:1px solid var(--line); }
-  h3 { font-size:17px; margin:22px 0 6px; }
-  p, li { max-width:75ch; }
-  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
-  code { background:var(--panel2); padding:1px 5px; border-radius:5px; font-size:.92em; }
-  pre { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow-x:auto; font-size:14px; line-height:1.55; }
-  .k { color:#c39bff; } .c { color:#7f8790; } .s { color:#8fd18f; }
-  .toc { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 0; padding:0; list-style:none; }
-  .toc a { display:block; font-size:13.5px; text-decoration:none; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:4px 11px; }
-  .warn { border:1px solid #6b4a2a; background:#2a2118; border-radius:12px; padding:12px 16px; margin:18px 0; }
-  .warn b { color:#ffb36b; }
-  table { border-collapse:collapse; width:100%; font-size:14.5px; margin:10px 0; }
-  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
-  .tbl { overflow-x:auto; }
-  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:12px; margin-top:12px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
-  .card h4 { margin:0 0 4px; font-size:15.5px; }
-  .card .dev { color:var(--amber); font-size:13px; margin-bottom:6px; }
-  .card p { margin:0; font-size:14.5px; color:#d6d3cc; }
-  ol.steps { counter-reset:s; list-style:none; padding:0; margin:0; }
-  ol.steps > li { counter-increment:s; position:relative; padding:12px 14px 12px 54px; margin:10px 0; background:var(--panel); border:1px solid var(--line); border-radius:12px; max-width:none; }
-  ol.steps > li::before { content:counter(s); position:absolute; left:14px; top:12px; width:28px; height:28px; border-radius:50%; background:var(--amber); color:#1d1f23; font:700 14px/28px system-ui,sans-serif; text-align:center; }
-  ol.steps > li b.t { display:block; font-size:16px; margin-bottom:2px; }
-  ol.steps ul { margin:6px 0 0; padding-left:18px; }
-  ol.steps li li { margin:2px 0; font-size:14.5px; }
-  /* simulator */
-  .sim { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin-top:12px; }
-  .ctrls { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:8px 16px; margin-bottom:10px; }
-  .ctrl { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .ctrl > span { font-size:13.5px; color:var(--muted); min-width:110px; }
-  .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
-  .seg button { font:inherit; font-size:13px; color:var(--text); background:var(--panel2); border:0; border-right:1px solid var(--line); padding:5px 9px; cursor:pointer; }
-  .seg button:last-child { border-right:0; }
-  .seg button.on { background:#3b3424; color:var(--amber); }
-  svg.ladder { width:100%; height:auto; display:block; background:#1b1d21; border-radius:10px; }
-  svg text { font:13px system-ui,sans-serif; fill:#c9c6bf; }
-  svg .lbl { font-size:12.5px; fill:#a3a7ad; }
-  .wire { stroke:#4a4f57; stroke-width:3; fill:none; stroke-linecap:round; }
-  .wire.live { stroke:var(--amber); stroke-width:4; }
-  .cbar { stroke:#c9c6bf; stroke-width:3; }
-  .blade { stroke:#c9c6bf; stroke-width:3; stroke-linecap:round; transition:all .2s; }
-  .blade.live { stroke:var(--amber); }
-  .hit { fill:transparent; cursor:pointer; }
-  .hit:hover { fill:rgba(255,216,115,.08); }
-  .coil { fill:#2a2d33; stroke:#c9c6bf; stroke-width:3; }
-  .coil.on { fill:#4d4120; stroke:var(--amber); }
-  .lamp { fill:#2a2d33; stroke:#777; stroke-width:2; }
-  .lamp.g { fill:#2fd060; stroke:#8fffb0; } .lamp.r { fill:#e04a3a; stroke:#ffb0a8; }
-  .out { margin-top:10px; padding:10px 12px; border-radius:10px; background:var(--panel2); font-size:15px; }
-  .out b.on { color:var(--green); } .out b.off { color:var(--red); }
-  .expr { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:14px; margin-top:6px; color:var(--muted); overflow-x:auto; white-space:nowrap; }
-  .expr .t { color:var(--green); } .expr .f { color:var(--red); }
-  .hintline { font-size:13px; color:var(--muted); margin:6px 0 0; }
-  .scroll { overflow-x:auto; } .mob { display:none; }
-  /* power diagram */
-  .box { fill:#22252a; stroke:#5a5f68; stroke-width:2; } .box.dash { fill:none; stroke-dasharray:6 5; }
-  .gang { stroke:#8a8f97; stroke-width:2; stroke-dasharray:4 4; }
-  .dot { fill:#c9c6bf; }
-  .fuse { fill:#2a2d33; stroke:#c9c6bf; stroke-width:2; }
-  .xf { fill:none; stroke:#c9c6bf; stroke-width:3; } .xf.on { stroke:var(--amber); }
-  .ct { fill:none; stroke:var(--blue); stroke-width:3; }
-  .earth { stroke:#7fcf6a; stroke-width:3; stroke-dasharray:8 5; fill:none; }
-  .well { fill:#1a2430; stroke:#3d5a78; stroke-width:2; }
-  .motor { fill:#2a2d33; stroke:#c9c6bf; stroke-width:3; } .motor.on { fill:#1f4a2c; stroke:var(--green); }
-  .leak { stroke:var(--red); stroke-width:3; fill:none; stroke-linejoin:round; }
-  .tbtn { fill:#3a2a22; stroke:#ffb36b; stroke-width:1.5; cursor:pointer; } .tbtn:hover { fill:#4a3626; }
-  .pv { fill:#1d3d73; stroke:#7fa3d6; stroke-width:1.5; } .pv.on { fill:#24508f; stroke:#ffd23f; }
-  .chip, .pick { fill:transparent; stroke:#5a5f68; stroke-width:1.5; } .chip.on, .pick.on { fill:#3b3424; stroke:var(--amber); }
-  .pick { stroke:transparent; }
-  .bar { fill:#2a2d33; stroke:#5a5f68; stroke-width:1.5; } .bar.on { fill:#2fd060; stroke:#8fffb0; }
-  .pbtn { font:inherit; font-size:13px; color:#ffb36b; background:#2a2118; border:1px solid #6b4a2a; border-radius:8px; padding:5px 10px; cursor:pointer; }
-  @media (max-width:640px) { svg.ladder { min-width:700px; } .mob { display:block; } h1 { font-size:25px; } .ctrl > span { min-width:96px; } }
-</style>
+<link rel="stylesheet" href="page.css?v=20270102">
 </head>
 <body>
 <div class="wrap">
   <div class="top">
     <a class="back" href="./">← Back to the 3D plan</a>
+    <a class="back" href="solar.html">Whole-house solar →</a>
   </div>
   <h1>How the well pump control works</h1>
   <p class="lede">The hardware side of our water plan, explained like code. A handful of switches, wired in the right order, make the same decision a small function would: run the well pump only when the tank needs water, it is not raining, and nothing is wrong.</p>
@@ -114,7 +31,7 @@
     <li><a href="#fix">If it misbehaves</a></li>
   </ul>
 
-  <div class="warn"><b>Safety first.</b> The pump runs on house power, which can kill. Use this page to understand the design and to talk to the electrician as an equal; let a licensed electrician do the power wiring and check the rest. In many Philippine homes <b>both</b> wires coming from the board are live, so the breaker and the contactor must switch both of them. The solar panels and the battery stay live even when the main line is off, so use all three off switches before opening anything.</div>
+  <div class="warn"><b>Safety first.</b> The pump runs on house power, which can kill. Use this page to understand the design and to talk to the electrician as an equal; let a licensed electrician do the power wiring and check the rest. In many Philippine homes <b>both</b> wires coming from the board are live, so the breaker and the contactor must switch both of them. The solar panels and the battery stay live even when the main line is off, so use all three off switches before opening anything. Check the bypass switch too: on Main line it feeds the pump circuit around the inverter.</div>
 
   <h2 id="idea">The idea in one line</h2>
   <p>Every sensor out in the yard is just a switch: closed or open. Wire switches one after another and the current only gets through if <em>all</em> are closed. Wire them side by side and it gets through if <em>any</em> is closed. That is the whole trick.</p>
@@ -142,7 +59,7 @@
   <p>There are two separate circuits in the box, joined by the contactor.</p>
   <div class="cards">
     <div class="card"><h4>Control circuit (the brain)</h4><div class="dev">Like your app's logic: low power, low risk</div><p>A small transformer gives a safe low voltage (24 V AC is common). It runs through the selector, the floats, the rain sensor and the dry-run relay, and ends at the contactor's coil. Tiny current, so thin cable is fine, and it is much safer to have this low voltage going out to floats sitting in water.</p></div>
-    <div class="card"><h4>Power circuit (the muscle)</h4><div class="dev">Like the actuator your code finally triggers</div><p>House power from the hybrid inverter (from the sun, the battery or the main line) goes through the breaker (RCBO), through the contactor's main contacts, to the pump's own control box and down to the motor in the well. Thick cable, real current. When the coil is energised, the main contacts snap shut and the pump runs.</p></div>
+    <div class="card"><h4>Power circuit (the muscle)</h4><div class="dev">Like the actuator your code finally triggers</div><p>House power from the backed-up panel (from the sun, the battery or the main line, whichever the hybrid inverter picked) goes through the breaker (RCBO), through the contactor's main contacts, to the pump's own control box and down to the motor in the well. Thick cable, real current. When the coil is energised, the main contacts snap shut and the pump runs.</p></div>
   </div>
   <p class="hintline">In a ladder diagram (the standard drawing for this kind of control), the control circuit is drawn as "rungs" between two rails. Current flows left to right; the coil at the end of a rung turns on only if a closed path exists. Try it below.</p>
 
@@ -164,20 +81,23 @@ pumpRuns = (LOW_FLOAT_LOW <span class="k">||</span> K1_AUX_CLOSED) <span class="
   <p>Both work. The tethered float is simpler (one sensor, no latch wiring), so that is what the plan uses.</p>
 
   <h2 id="power">The power side: sun, battery and main line to the pump</h2>
-  <p>This is the muscle, drawn as wires instead of rungs. Power for the pump comes from a hybrid inverter, which has three inputs: the solar panels, the battery, and the main line from the house. It picks one by itself, in a fixed order: the sun first, then the battery, and the main line only when the battery is empty. Spare sun charges the battery, and the inverter only goes back to the battery once the sun has filled it again. So the pump can always run, day or night, power cut or not.</p>
-  <p>From the inverter's output on, nothing changes: the two supply wires always travel together, and the green-yellow earth wire follows them to every metal part. The control circuit above takes its power from the same breaker, through a small fuse and the transformer, so one switch turns off both the brain and the muscle.</p>
+  <p>This is the muscle, drawn as wires instead of rungs. The pump is one circuit on the house's <b>backed-up panel</b>, the board that stays on in a power cut (<a href="solar.html">the whole-house plan is here</a>). That panel is fed by a hybrid inverter, which has three inputs: the solar panels, the battery, and the main line. It picks one by itself, in a fixed order: the sun first, then the battery, and the main line only when the battery is empty. Spare sun charges the battery, and the inverter only goes back to the battery once the sun has filled it again. So the pump keeps running day or night, and through a power cut for as long as there is sun or stored power.</p>
+  <p>Between the inverter and the panel sits the bypass switch. It is turned by hand, only when the inverter needs service, and feeds the panel straight from the main line.</p>
+  <p>From the backed-up panel on, nothing changes: the two supply wires always travel together, and the green-yellow earth wire follows them to every metal part. The control circuit above takes its power from the same breaker, through a small fuse and the transformer, so one switch turns off both the brain and the muscle.</p>
   <div class="sim">
     <div class="ctrls" id="pctrls"></div>
-    <div class="scroll"><svg class="ladder" id="power-svg" viewBox="0 0 920 640" role="img" aria-label="Wiring diagram of the pump's power circuit: solar panels, battery and main line into a hybrid inverter, then the breaker, contactor and pump"></svg></div><p class="hintline mob">Swipe the diagram sideways to see all of it.</p>
+    <div class="scroll"><svg class="ladder" id="power-svg" style="--min:900px" viewBox="0 0 1080 670" role="img" aria-label="Wiring diagram of the pump's power circuit: solar panels, battery and main line into a hybrid inverter, then the bypass switch, backed-up panel, breaker, contactor and pump"></svg></div><p class="hintline mob">Swipe the diagram sideways to see all of it.</p>
     <div class="out" id="pout"></div>
-    <p class="hintline">K1 here is the same contactor as in the control diagram above. The selector and the tank float are repeated here so you can start and stop the pump without scrolling. Click TEST on the breaker to trip it. The sun, battery and main line settings are shared with the 3D plan.</p>
+    <p class="hintline">K1 here is the same contactor as in the control diagram above. The selector and the tank float are repeated here so you can start and stop the pump without scrolling. Click TEST on the breaker to trip it. The sun, battery, main line and bypass settings are shared with the 3D plan and the solar page.</p>
   </div>
 
   <h3>The power side in software terms</h3>
   <div class="tbl"><table>
     <tr><th>Hardware</th><th>Software idea</th><th>Why it matters here</th></tr>
-    <tr><td>Hybrid inverter's order: sun, battery, main line</td><td>A fallback chain: try the first source, fall back to the next</td><td>The pump always gets power from the cheapest source that has some, and the inverter switches by itself, so nobody has to flip anything.</td></tr>
+    <tr><td>Hybrid inverter's order: sun, battery, main line</td><td>A fallback chain: try the first source, fall back to the next</td><td>The backed-up panel, pump included, gets power from the cheapest source that has some, and the inverter switches by itself, so nobody has to flip anything.</td></tr>
     <tr><td>Back on the battery only once it is full</td><td>Hysteresis, like the tank float</td><td>Without it, a nearly empty battery would flick between battery and main line all evening. Once it runs empty, the main line stays in charge until the sun has filled it again.</td></tr>
+    <tr><td>Bypass switch: Inverter, Off, Main line</td><td>A manual failover with a mutex</td><td>It lets the inverter be taken out for service while the pump keeps running. It passes through Off, so the inverter and the main line can never be joined.</td></tr>
+    <tr><td>Inverter lets go of the street in a power cut</td><td>Fencing off a partitioned node</td><td>It must never push power into lines that repair crews are touching. So the main panel goes dark, and only the backed-up panel stays on.</td></tr>
     <tr><td>Each source has its own off switch</td><td>Isolating a dependency before you work on it</td><td>Solar panels make power whenever light falls on them, and the battery is always charged, so switching off the main line alone does not make the box safe.</td></tr>
     <tr><td>2-pole breaker and 2-pole contactor</td><td>An atomic operation: both wires switch together, never just one</td><td>In many Philippine homes both supply wires are live. Cutting only one would leave the pump cable live while you think it is off.</td></tr>
     <tr><td>Residual-current trip (the "RC" in RCBO)</td><td>An invariant check: current out must equal current back</td><td>If a little current goes missing (commonly 30 mA), it is leaking somewhere, maybe through a person, so it cuts both lines in a fraction of a second.</td></tr>
@@ -191,9 +111,10 @@ pumpRuns = (LOW_FLOAT_LOW <span class="k">||</span> K1_AUX_CLOSED) <span class="
 
   <h2 id="parts">Each part, explained</h2>
   <div class="cards">
-    <div class="card"><h4>Solar panels</h4><div class="dev">The main power source</div><p>On a frame in the yard behind the control box, leaning toward the sun and clear of shade. They feed the inverter through their own off switch. The inverter and battery sit underneath, out of the sun and rain.</p></div>
-    <div class="card"><h4>Hybrid inverter</h4><div class="dev">A load balancer with a fixed priority list</div><p>Takes in the sun, the battery and the main line, and puts out ordinary house power for the pump circuit. Set it to use the sun first, then the battery, then the main line, and to charge the battery from the sun. It switches between them by itself, so the pump does not notice.</p></div>
-    <div class="card"><h4>Battery</h4><div class="dev">A buffer, like a queue that smooths out supply and demand</div><p>Stores spare sun for the night and cloudy spells. Placed in a ventilated cabinet next to the inverter with a short, protected cable. The inverter goes back to it only once the sun has filled it.</p></div>
+    <div class="card"><h4>Solar panels</h4><div class="dev">The main power source</div><p>Two rows on a strong frame in the yard, leaning toward the sun and clear of shade. They feed the inverter on the house wall through their own off switch, and serve the whole house, not only the pump.</p></div>
+    <div class="card"><h4>Hybrid inverter</h4><div class="dev">A load balancer with a fixed priority list</div><p>Takes in the sun, the battery and the main line, and puts out ordinary house power for the backed-up panel. Set it to use the sun first, then the battery, then the main line, and to charge the battery from the sun. It switches between them by itself in a fraction of a second.</p></div>
+    <div class="card"><h4>Backed-up panel and bypass</h4><div class="dev">The high-availability tier, with a manual failover</div><p>A small second board for what must stay on: lights, fridge, both pumps and the UV lamp. The pump's feeder has its own breaker here. The bypass switch beside it feeds this board from the main line while the inverter is being serviced.</p></div>
+    <div class="card"><h4>Battery</h4><div class="dev">A buffer, like a queue that smooths out supply and demand</div><p>Stores spare sun for the night and cloudy spells. Placed in a raised, ventilated cabinet under the inverter with a short, protected cable. The inverter goes back to it only once the sun has filled it.</p></div>
     <div class="card"><h4>RCBO breaker (2-pole)</h4><div class="dev">Circuit breaker pattern + a safety interlock</div><p>Trips on overload or short circuit, and also when current leaks to earth (for example through a person or a wet fault). 2-pole so it cuts both live wires. Has a TEST button: press it monthly.</p></div>
     <div class="card"><h4>Contactor K1</h4><div class="dev">A relay built for motors: small coil, big contacts</div><p>Its coil is the "output" of the logic. Pick one whose coil voltage matches the control circuit, and whose contacts are rated well above the pump motor's current. It usually has a spare auxiliary contact for the lamps.</p></div>
     <div class="card"><h4>Control transformer</h4><div class="dev">The power supply for the logic</div><p>Steps house power down to a safe low voltage for everything that goes out to the yard. Protected by its own small fuse or breaker.</p></div>
@@ -208,14 +129,14 @@ pumpRuns = (LOW_FLOAT_LOW <span class="k">||</span> K1_AUX_CLOSED) <span class="
 
   <h2 id="build">Build steps</h2>
   <ol class="steps">
-    <li><b class="t">Collect the facts first</b>Read the pump's nameplate (power, current, voltage), check how many live wires feed the yard, and confirm the board has a free 2-pole slot. These decide the breaker and contactor sizes.
+    <li><b class="t">Collect the facts first</b>Read the pump's nameplate (power, current, voltage), check how many live wires feed the house, and keep a 2-pole slot free for the pump on the backed-up panel. These decide the breaker and contactor sizes.
       <ul><li>Photograph the nameplate and the existing pump control box for the electrician.</li></ul></li>
     <li><b class="t">Mount the box and plan the layout</b>Fix the weatherproof (IP65) box on its post in the shade, cable entries at the bottom so water cannot run in. Clip a DIN rail inside.
       <ul><li>Left to right on the rail: RCBO, small fuse/breaker for the control transformer, transformer, contactor K1, dry-run relay, terminal blocks.</li><li>Selector switch and the two lamps go through holes in the door.</li></ul></li>
-    <li><b class="t">Lay the conduit</b>Run the conduits in a shallow trench: one from the house board (power in), one to the well head (power out to the pump), and one control conduit that branches to the tank, the sand drum and the rain sensor. Leave a pull string in each.</li>
-    <li><b class="t">Solar, battery and inverter (solar installer)</b>Set up the panel frame in the yard, with the inverter on its board and the battery cabinet in its shade. Run the main line from the house board to the inverter's main-line input, and the inverter's output on to the control box.
-      <ul><li>Each source gets its own off switch at the inverter: the panels, the battery and the main line.</li><li>Set the inverter to use the sun first, then the battery, then the main line, and to charge the battery from the sun.</li><li>Ask the installer to size the panels and battery for the pump; that is their job, not this page's.</li></ul></li>
-    <li><b class="t">Power circuit (electrician)</b>Inverter output → 2-pole RCBO → K1 main contacts (both live wires) → the pump's existing control box → pump, exactly as in <a href="#power">the power diagram</a>. Earth wire bonded through to the pump and the box. Nothing else shares this circuit.</li>
+    <li><b class="t">Lay the conduit</b>Run the conduits in a shallow trench: one from the backed-up panel at the house (power in), one to the well head (power out to the pump), and one control conduit that branches to the tank, the sand drum and the rain sensor. Leave a pull string in each.</li>
+    <li><b class="t">Solar, battery and inverter (solar installer)</b>This is the whole-house system, so follow <a href="solar.html#build">its own build steps</a>. The frame stands in the yard; the inverter, battery, bypass switch and backed-up panel go on the house wall by the main panel. From the backed-up panel, one feeder runs to this control box.
+      <ul><li>Each source gets its own off switch at the inverter: the panels, the battery and the main line.</li><li>Set the inverter to use the sun first, then the battery, then the main line, and to charge the battery from the sun.</li><li>Tell the engineer about the pump's starting push: the inverter must be able to start it on battery. See <a href="solar.html#size">the sizing estimates</a>.</li></ul></li>
+    <li><b class="t">Power circuit (electrician)</b>Backed-up panel → 2-pole RCBO → K1 main contacts (both live wires) → the pump's existing control box → pump, exactly as in <a href="#power">the power diagram</a>. Earth wire bonded through to the pump and the box. Nothing else shares this circuit.</li>
     <li><b class="t">Control circuit</b>After the RCBO, feed the control transformer through its own small fuse. From its low-voltage side, wire the rung exactly like the diagram above:
       <ul><li>Selector AUTO → tank fill float → (rain sensor ∥ reserve float) → junction</li><li>Selector MANUAL → straight to the junction</li><li>Junction → drum high float → dry-run relay contact → K1 coil → back to the transformer</li><li>K1 auxiliary NO → green lamp; K1 auxiliary NC → red lamp</li></ul></li>
     <li><b class="t">Fit the tank floats</b>Pass the two float cables through a cable gland in the tank lid into the junction box. Hang the fill float so it tips down well before the tank is empty, and the reserve float lower. Keep them away from the inlet pipe so the incoming water does not knock them about.</li>
@@ -230,7 +151,7 @@ pumpRuns = (LOW_FLOAT_LOW <span class="k">||</span> K1_AUX_CLOSED) <span class="
     <li><b class="t">Unit tests, power off</b>With the RCBO off, use a multimeter on continuity (the beep setting) across each sensor's terminals. Lift and drop each float by hand, wet and dry the rain sensor, and confirm each one opens and closes the way the diagram says.</li>
     <li><b class="t">Logic test, pump disconnected</b>Switch the RCBO on with the pump's wires disconnected at the contactor output. Now only the brain is live. Walk through each scenario from the 3D page (sunny and low, raining, long drizzle, tank full, drum brimming, switch on Off) by moving the real floats and spraying the rain sensor, and check that K1 clicks in and the lamps match.</li>
     <li><b class="t">Integration test, pump connected</b>Reconnect the pump. Let it fill the tank from low to full once while you watch: it should stop by itself at full, and stay off until the tank drops low again.</li>
-    <li><b class="t">Power source tests</b>On a sunny day the inverter should show the sun in use. Switch off the main line at the house board: the pump should not notice. Switch off the panels' off switch: the battery should take over. Switch them back on afterwards.</li>
+    <li><b class="t">Power source tests</b>On a sunny day the inverter should show the sun in use. Switch off the main breaker: the main panel goes dark, but the pump should keep running or restart by itself within seconds. Switch off the panels' off switch: the battery should take over. Switch them back on afterwards, then try the bypass switch with the installer.</li>
     <li><b class="t">Failure tests</b>Press the RCBO's TEST button (it must trip). Lift the drum float while the pump runs (it must stop). If the dry-run relay has a test function, use it.</li>
     <li><b class="t">Monitor for a week</b>Note when the pump starts and stops. If it starts and stops many times an hour, the float's on/off gap is too small; move the weight on its cable.</li>
   </ol>
@@ -245,12 +166,14 @@ pumpRuns = (LOW_FLOAT_LOW <span class="k">||</span> K1_AUX_CLOSED) <span class="
     <tr><td>Pump stays off long after rain</td><td>Rain sensor slow to dry</td><td>Turn its dry-out setting toward faster, or move it to a sunnier spot.</td></tr>
     <tr><td>Pump runs on the main line on a sunny day</td><td>The battery ran empty and is refilling</td><td>Normal: the inverter goes back to the battery once the sun has filled it. If it never does, check the panels are clean and not shaded.</td></tr>
     <tr><td>Pump stops at night during a power cut</td><td>The battery ran empty</td><td>Normal when there is no sun and no main line. It starts again when either comes back.</td></tr>
+    <tr><td>Backed-up panel is dark but the main panel is on</td><td>The inverter has a fault or is switched off</td><td>Turn the bypass switch to Main line and call the installer. The pump and the rest of the panel come back at once.</td></tr>
+    <tr><td>Power cut, and everything is off although the battery is full</td><td>The bypass switch was left on Main line</td><td>If nobody is working on the inverter and it shows no fault, turn the switch back to Inverter.</td></tr>
     <tr><td>RCBO keeps tripping</td><td>Leakage to earth</td><td>Stop and call the electrician: a wet joint or damaged pump cable can be dangerous.</td></tr>
   </table></div>
   <p class="hintline">This page explains the plan; it is not a substitute for a licensed electrician or the manuals of the actual parts you buy.</p>
 </div>
 
-<script src="solar.js"></script>
+<script src="solar.js?v=20270102"></script>
 <script>
 // The selector position is shared with the 3D page's pump switch while this browser tab stays open.
 const savedSw = () => { try { const v = sessionStorage.getItem('pumpSwitch'); return /^(auto|off|manual)$/.test(v) ? v : 'auto'; } catch { return 'auto'; } };
@@ -283,6 +206,7 @@ const pressTest = () => trip('test');
 seg('Sun', [['Sun up', 'day'], ['Night', 'night']], () => S.sun, v => S.sun = v, pctrls);
 seg('Battery', [['Empty', 'empty'], ['Low', 'low'], ['Half', 'half'], ['Full', 'full']], () => S.batt, v => S.batt = v, pctrls);
 seg('Main line', [['On', 'on'], ['Power cut', 'off']], () => S.grid, v => S.grid = v, pctrls);
+seg('Bypass switch', [['Inverter', false], ['Main line', true]], () => S.bypass, v => S.bypass = v, pctrls);
 seg('Breaker (RCBO)', [['On', true], ['Off', false]], () => S.rcbo, setBreaker, pctrls);
 seg('Fault', [['None', false], ['Leak to earth', true]], () => S.leak, v => { S.leak = v; if (v) trip('leak'); }, pctrls);
 seg('Selector', [['Auto', 'auto'], ['Off', 'off'], ['Manual', 'manual']], () => S.sw, setSw, pctrls);
@@ -329,10 +253,10 @@ contact('k1nc', 470, 340, 'K1 aux (NC)', 'opposite of the coil', 'R', () => !run
 const lg = el('circle', { cx: 720, cy: 270, r: 16, class: 'lamp' }); el('text', { x: 760, y: 262, class: 'lbl' }).textContent = 'green: running';
 const lr = el('circle', { cx: 720, cy: 340, r: 16, class: 'lamp' }); el('text', { x: 760, y: 332, class: 'lbl' }).textContent = 'red: held off';
 
-// ---- power side: sun, battery, main line -> hybrid inverter -> RCBO -> K1 -> pump control box -> pump ----
+// ---- power side: sun, battery, main line -> hybrid inverter -> bypass switch -> backed-up panel -> RCBO -> K1 -> pump control box -> pump ----
 // The sources are drawn in a band on top; the pump circuit sits below it, shifted down.
 const psvg = document.getElementById('power-svg');
-const ptop = el('g', {}, psvg), pg = el('g', { transform: 'translate(0,210)' }, psvg);
+const ptop = el('g', {}, psvg), pinv = el('g', { transform: 'translate(0,240)' }, psvg), pg = el('g', { transform: 'translate(160,240)' }, psvg);
 const pe = (tag, attrs, parent = pg) => el(tag, attrs, parent);
 const pt = (x, y, t, cls, anchor = 'middle', parent = pg) => { const e = pe('text', { x, y, 'text-anchor': anchor }, parent); if (cls) e.setAttribute('class', cls); e.textContent = t; return e; };
 const pwires = [], pblades = [];
@@ -341,19 +265,21 @@ const tt_ = (x, y, t, cls, anchor) => pt(x, y, t, cls, anchor, ptop);
 // solar panels (S), battery (B) and main line (G), each a pair of wires into the top of the inverter
 const pvs = [22, 72, 122].map(x => { const r = pe('rect', { x, y: 42, width: 46, height: 66, rx: 3, class: 'pv' }, ptop);
   pe('path', { d: `M${x + 15} 42v66M${x + 31} 42v66M${x} 64h46M${x} 86h46`, stroke: '#7fa3d6', 'stroke-width': 1, fill: 'none' }, ptop); return r; });
-tt_(95, 30, 'Solar panels');
-pwire('S', [[40, 108], [40, 296]], ptop); pwire('S', [[52, 108], [52, 296]], ptop);
+tt_(95, 30, 'Solar panels (8)');
+pwire('S', [[40, 108], [40, 326]], ptop); pwire('S', [[52, 108], [52, 326]], ptop);
 tt_(60, 190, 'sun', 'lbl', 'start');
 pe('rect', { x: 190, y: 140, width: 110, height: 75, rx: 8, class: 'box' }, ptop);
 pe('rect', { x: 202, y: 133, width: 12, height: 7, class: 'dot' }, ptop); pe('rect', { x: 276, y: 133, width: 12, height: 7, class: 'dot' }, ptop);
 tt_(245, 124, 'Battery');
 const bars = [0, 1, 2, 3].map(i => pe('rect', { x: 205 + i * 21, y: 152, width: 16, height: 24, rx: 3, class: 'bar' }, ptop));
 const battT = tt_(245, 202, '', 'lbl');
-pwire('B', [[205, 215], [205, 230], [80, 230], [80, 296]], ptop); pwire('B', [[217, 215], [217, 242], [92, 242], [92, 296]], ptop);
+pwire('B', [[205, 215], [205, 230], [80, 230], [80, 326]], ptop); pwire('B', [[217, 215], [217, 242], [92, 242], [92, 326]], ptop);
 pe('rect', { x: 330, y: 40, width: 120, height: 80, rx: 8, class: 'box' }, ptop);
-tt_(390, 30, 'Main line'); tt_(390, 74, 'house board', 'lbl'); tt_(390, 90, 'and its breaker', 'lbl');
+tt_(390, 30, 'Main line'); tt_(390, 74, 'meter, breaker,', 'lbl'); tt_(390, 90, 'main panel', 'lbl');
+// bypass: the main line can also reach the backed-up panel directly
+pwire('Y', [[432, 120], [432, 286], [196, 286], [196, 332]], ptop); pwire('Y', [[444, 120], [444, 298], [210, 298], [210, 332]], ptop); tt_(330, 314, 'bypass', 'lbl');
 const cutT = tt_(390, 110, 'POWER CUT', 'lbl'); cutT.style.fill = 'var(--red)';
-pwire('G', [[360, 120], [360, 256], [120, 256], [120, 296]], ptop); pwire('G', [[372, 120], [372, 268], [132, 268], [132, 296]], ptop);
+pwire('G', [[360, 120], [360, 256], [120, 256], [120, 326]], ptop); pwire('G', [[372, 120], [372, 268], [132, 268], [132, 326]], ptop);
 // the inverter's order of choice, with the one in use lit up
 tt_(500, 34, 'The inverter picks, in this order:', null, 'start');
 const PICKS = [['sun', 'Sun', 'when the sun is up; spare sun charges the battery'],
@@ -369,14 +295,20 @@ function pole(x, y, node, closed) {
   const b = pe('line', { class: 'blade' }); Object.assign(b, { _closed: closed, _node: node, _x: x, _y: y }); pblades.push(b);
 }
 const L1 = 120, L2 = 170;
-// hybrid inverter: the three sources come in at the top, its output feeds the pump circuit
-pe('rect', { x: 20, y: 86, width: 130, height: 220, rx: 10, class: 'box' });
-pt(85, 112, 'Hybrid'); pt(85, 130, 'inverter');
+// hybrid inverter: the three sources come in at the top, its output feeds the backed-up panel through the bypass switch
+const ti = (x, y, t, cls) => pt(x, y, t, cls, 'middle', pinv);
+pe('rect', { x: 20, y: 86, width: 130, height: 220, rx: 10, class: 'box' }, pinv);
+ti(85, 112, 'Hybrid'); ti(85, 130, 'inverter');
 const chips = [['sun', 'Sun'], ['batt', 'Battery'], ['grid', 'Main line']].map(([k, t], i) => {
-  const r = pe('rect', { x: 32, y: 150 + i * 34, width: 106, height: 26, rx: 6, class: 'chip' }); r._k = k; pt(85, 168 + i * 34, t, 'lbl'); return r; });
-pt(85, 272, 'picks by itself', 'lbl'); pt(85, 290, 'output →', 'lbl');
-pwire('P', [[150, L1], [200, L1]]); pwire('P', [[150, L2], [200, L2]]);
-[L1, L2].forEach((y, i) => { pt(168, y - 8, `Line ${i + 1}`, 'lbl').style.fontSize = '11px'; });
+  const r = pe('rect', { x: 32, y: 150 + i * 34, width: 106, height: 26, rx: 6, class: 'chip' }, pinv); r._k = k; ti(85, 168 + i * 34, t, 'lbl'); return r; });
+const invT = ti(85, 272, '', 'lbl'); ti(85, 290, 'output →', 'lbl');
+[L1, L2].forEach(y => { pwire('I', [[150, y], [172, y]], pinv); pwire('P', [[234, y], [256, y]], pinv); });
+const byB = pe('rect', { x: 172, y: 92, width: 62, height: 104, rx: 8, class: 'box' }, pinv); byB.style.cursor = 'pointer'; byB.onclick = () => { S.bypass = !S.bypass; render(); };
+ti(203, 212, 'bypass', 'lbl'); ti(203, 228, 'switch', 'lbl'); ti(203, 124, 'set to', 'lbl').style.pointerEvents = 'none';
+const byT = [ti(203, 148, ''), ti(203, 166, '')]; byT.forEach(t => t.style.pointerEvents = 'none');
+pe('rect', { x: 256, y: 92, width: 72, height: 104, rx: 8, class: 'box' }, pinv); ti(292, 140, 'backed-'); ti(292, 158, 'up panel'); ti(292, 212, 'house wall', 'lbl');
+// (pg sits 160 to the right of pinv)
+pwire('P', [[168, L1], [200, L1]]); pwire('P', [[168, L2], [200, L2]]);
 // RCBO: two poles that always move together
 pe('rect', { x: 186, y: 92, width: 68, height: 104, rx: 8, class: 'box dash' });
 pt(220, 80, 'RCBO'); pt(220, 212, '2-pole breaker', 'lbl');
@@ -386,6 +318,7 @@ const tb = pe('rect', { x: 196, y: 224, width: 48, height: 22, rx: 6, class: 'tb
 const tt = pt(220, 239, 'TEST'); tt.style.pointerEvents = 'none'; tt.style.fontSize = '11.5px';
 // after the breaker
 pwire('R', [[240, L1], [520, L1]]); pwire('R', [[240, L2], [520, L2]]);
+[L1, L2].forEach((y, i) => pt(420, y - 8, `Line ${i + 1}`, 'lbl'));
 // branch: control fuse and transformer feed the 24 V rail of the control circuit
 pe('circle', { cx: 300, cy: L1, r: 4, class: 'dot' }); pe('circle', { cx: 330, cy: L2, r: 4, class: 'dot' });
 pwire('R', [[300, L1], [300, 250]]); pwire('R', [[330, L2], [330, 250]]);
@@ -415,7 +348,7 @@ pt(840, 378, 'pump', 'lbl');
 const leak = pe('polyline', { points: '866,322 884,334 870,342 890,356', class: 'leak' });
 const leakT = pt(892, 314, 'leak', 'lbl', 'end'); leakT.style.fill = 'var(--red)';
 // earth: bonded to every metal part, never switched
-pe('polyline', { points: '85,306 85,414 818,414 818,344', class: 'earth' });
+pe('polyline', { points: '-75,306 -75,414 818,414 818,344', class: 'earth' });
 pe('polyline', { points: '738,414 738,196', class: 'earth' });
 pt(450, 406, 'earth (green-yellow): reaches every metal part, never switched or fused', 'lbl');
 
@@ -436,28 +369,29 @@ function render() {
   blades.forEach(b => b._live = n => N[n]); swing(blades);
   coil.classList.toggle('on', run); lg.setAttribute('class', 'lamp' + (run ? ' g' : '')); lr.setAttribute('class', 'lamp' + (N.R ? ' r' : ''));
   // power side
-  const P = { P: powered, R: N.rail, T: N.rail, K: run, S: S.sun === 'day', B: pw.charging || pw.src === 'batt', G: S.grid === 'on' };
+  const P = { P: powered, R: N.rail, T: N.rail, K: run, S: S.sun === 'day', B: pw.charging || pw.src === 'batt', G: S.grid === 'on', Y: S.grid === 'on', I: powered && !S.bypass };
   pwires.forEach(w => w.classList.toggle('live', !!P[w._node]));
   pblades.forEach(b => b._live = n => P[n]); swing(pblades);
   [xp, xs].forEach(c => c.classList.toggle('on', N.rail));
   pvs.forEach(r => r.classList.toggle('on', P.S));
-  chips.forEach(r => r.classList.toggle('on', r._k === pw.src)); picks.forEach(r => r.classList.toggle('on', r._k === pw.src));
+  chips.forEach(r => r.classList.toggle('on', !S.bypass && r._k === pw.src)); picks.forEach(r => r.classList.toggle('on', !S.bypass && r._k === pw.src));
+  invT.textContent = S.bypass ? 'off for service' : 'picks by itself'; byT[0].textContent = S.bypass ? 'Main' : 'Inverter'; byT[1].textContent = S.bypass ? 'line' : '';
   bars.forEach((r, i) => r.classList.toggle('on', i < { empty:0, low:1, half:2, full:4 }[S.batt]));
-  battT.textContent = pw.charging ? 'charging' : pw.src === 'batt' ? 'in use' : S.batt === 'empty' ? 'empty' : 'waiting';
-  cutT.style.display = S.grid === 'off' ? '' : 'none'; noneT.style.display = powered ? 'none' : '';
+  battT.textContent = S.bypass ? 'switched out' : pw.charging ? 'charging' : pw.src === 'batt' ? 'in use' : S.batt === 'empty' ? 'empty' : 'waiting';
+  cutT.style.display = S.grid === 'off' ? '' : 'none'; noneT.style.display = powered || S.bypass ? 'none' : '';
   motor.classList.toggle('on', run);
   leak.style.display = leakT.style.display = S.leak ? '' : 'none';
   document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b._get() === b._v));
   let pwhy;
-  if (!powered) pwhy = 'Nothing comes out of the inverter, so the breaker, the control circuit and the pump are all dead.';
+  if (!powered) pwhy = 'Nothing reaches the backed-up panel, so the breaker, the control circuit and the pump are all dead.';
   else if (S.leak && !S.rcbo) pwhy = 'The breaker tripped. Current going out on the two lines no longer matched the current coming back, because some leaked to earth, which is exactly what it watches for. Both lines are cut, so the pump and the whole control circuit are dead. It will trip again if you switch it on before the fault is fixed.';
   else if (S.tripped === 'test') pwhy = 'TEST pressed: the button leaks a little current on purpose, the breaker sees the mismatch and trips. That proves it works. Switch it back on. Do this once a month.';
   else if (!S.rcbo) pwhy = 'Breaker off: both lines are cut, so the pump and the control circuit are dead. This is the state to be in before anyone opens the box or touches the pump.';
   else if (run) pwhy = 'K1 is closed, so both lines reach the pump control box and the pump runs. The dry-run relay watches the current on Line 1. If it drops because the well is dry, its contact in the control circuit opens and K1 lets go.';
   else pwhy = 'The breaker is on and the control circuit is powered (the red lamp is lit), but K1 is open, so the pump cable is dead. Set the selector or the tank float to start it.';
-  document.getElementById('pout').innerHTML = `<b style="color:${POWER.COLORS[pw.src]}">Pump power: ${POWER.NAMES[pw.src]}</b>: ${pw.why}<br><b class="${run ? 'on' : 'off'}">Pump ${run ? 'RUNNING' : 'OFF'}</b>: ${pwhy}`;
+  document.getElementById('pout').innerHTML = `<b style="color:${POWER.COLORS[pw.src]}">Pump power: ${POWER.NAMES[pw.src]}</b>: ${pw.why}${pw.todo ? ` <b style="color:#ffb36b">What we do:</b> ${pw.todo}` : ''}<br><b class="${run ? 'on' : 'off'}">Pump ${run ? 'RUNNING' : 'OFF'}</b>: ${pwhy}`;
   let why;
-  if (!powered) why = 'There is no power at all (power cut, no sun and an empty battery), so the whole control circuit is dead and neither lamp lights.';
+  if (!powered) why = 'The backed-up panel has no power (see the power side below), so the whole control circuit is dead and neither lamp lights.';
   else if (!S.rcbo) why = 'The breaker is off, so the transformer has no power: the whole control circuit is dead and neither lamp lights.';
   else if (S.sw === 'off') why = 'Selector on Off: neither path from the left rail is closed.';
   else if (!S.drum) why = 'The drum float is open, so the safety part of the chain is broken.';
